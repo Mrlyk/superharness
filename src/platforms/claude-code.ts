@@ -61,7 +61,7 @@ function installFull(projectDir: string, packageRoot: string): void {
 					{
 						type: "command",
 						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.js"',
+							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.cjs"',
 						timeout: 10,
 					},
 				],
@@ -74,7 +74,7 @@ function installFull(projectDir: string, packageRoot: string): void {
 					{
 						type: "command",
 						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.js"',
+							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.cjs"',
 						timeout: 30,
 					},
 				],
@@ -85,7 +85,7 @@ function installFull(projectDir: string, packageRoot: string): void {
 					{
 						type: "command",
 						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.js"',
+							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.cjs"',
 						timeout: 30,
 					},
 				],
@@ -98,7 +98,7 @@ function installFull(projectDir: string, packageRoot: string): void {
 					{
 						type: "command",
 						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-stop.js"',
+							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-stop.cjs"',
 						timeout: 10,
 					},
 				],
@@ -140,7 +140,7 @@ function installLite(projectDir: string, packageRoot: string): void {
 					{
 						type: "command",
 						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-lite.js"',
+							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-lite.cjs"',
 						timeout: 10,
 					},
 				],
@@ -152,7 +152,7 @@ function installLite(projectDir: string, packageRoot: string): void {
 					{
 						type: "command",
 						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-learn-lite.js"',
+							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-learn-lite.cjs"',
 						timeout: 15,
 					},
 				],

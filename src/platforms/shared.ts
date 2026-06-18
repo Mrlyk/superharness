@@ -16,14 +16,15 @@ import { listAgentNames } from "./agent-format.js";
 // .claude/skills entries.
 export const LITE_SKILLS = ["sh-clarify", "sh-discover", "sh-learn", "sh-test"];
 export const LITE_AGENTS = ["spec-reviewer", "code-reviewer"];
-export const LITE_HOOKS = ["session-start-lite.js", "stop-learn-lite.js"];
+export const LITE_HOOKS = ["session-start-lite.cjs", "stop-learn-lite.cjs"];
 
-// Full mode's compiled hook scripts (.js). Lite uses .cjs, so these must go on a
-// full→lite switch or both hook sets would fire.
+// Full mode's compiled hook scripts. All hooks ship as .cjs so they run under
+// `node` regardless of the host project's package.json "type". These must be
+// pruned on a full→lite switch or both hook sets would fire.
 export const FULL_JS_HOOKS = [
-	"session-start.js",
-	"pre-tool-use.js",
-	"subagent-stop.js",
+	"session-start.cjs",
+	"pre-tool-use.cjs",
+	"subagent-stop.cjs",
 ];
 
 export function rmIfExists(p: string): boolean {

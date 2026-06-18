@@ -64,7 +64,7 @@ function installLite(projectDir: string, packageRoot: string): void {
 				hooks: [
 					{
 						type: "command",
-						command: "node .qoder/hooks/session-start-lite.js",
+						command: "node .qoder/hooks/session-start-lite.cjs",
 						timeout: 10,
 					},
 				],
@@ -75,7 +75,7 @@ function installLite(projectDir: string, packageRoot: string): void {
 				hooks: [
 					{
 						type: "command",
-						command: "node .qoder/hooks/stop-learn-lite.js",
+						command: "node .qoder/hooks/stop-learn-lite.cjs",
 						timeout: 15,
 					},
 				],

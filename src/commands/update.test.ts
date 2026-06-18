@@ -194,7 +194,7 @@ describe("update command", () => {
 		const commandsDir = join(projectDir, ".claude", "commands", "superharness");
 		expect(existsSync(commandsDir)).toBe(true);
 		expect(
-			existsSync(join(projectDir, ".claude", "hooks", "session-start.js")),
+			existsSync(join(projectDir, ".claude", "hooks", "session-start.cjs")),
 		).toBe(true);
 		const fullManual = join(
 			projectDir,
@@ -218,7 +218,7 @@ describe("update command", () => {
 		// full platform artifacts removed
 		expect(existsSync(commandsDir)).toBe(false);
 		expect(
-			existsSync(join(projectDir, ".claude", "hooks", "session-start.js")),
+			existsSync(join(projectDir, ".claude", "hooks", "session-start.cjs")),
 		).toBe(false);
 
 		// lite artifacts installed
@@ -226,7 +226,9 @@ describe("update command", () => {
 		expect(existsSync(join(skillsDir, "sh-clarify"))).toBe(true);
 		expect(existsSync(join(skillsDir, "sh-test"))).toBe(true);
 		expect(
-			existsSync(join(projectDir, ".claude", "hooks", "session-start-lite.js")),
+			existsSync(
+				join(projectDir, ".claude", "hooks", "session-start-lite.cjs"),
+			),
 		).toBe(true);
 
 		// lite manual present, stale full manual removed, user spec preserved, mode flipped
@@ -241,16 +243,16 @@ describe("update command", () => {
 			readFileSync(join(projectDir, ".superharness", "config.yaml"), "utf-8"),
 		).toContain('mode: "lite"');
 
-		// settings.json has no lingering full hook registrations, only lite (*-lite.js)
+		// settings.json has no lingering full hook registrations, only lite (*-lite.cjs)
 		const settings = readFileSync(
 			join(projectDir, ".claude", "settings.json"),
 			"utf-8",
 		);
-		expect(settings).not.toContain("pre-tool-use.js");
-		expect(settings).not.toContain("subagent-stop.js");
-		expect(settings).toContain("session-start-lite.js");
-		expect(settings).toContain("stop-learn-lite.js");
-		expect(settings).not.toContain("stop-verify-lite.js");
+		expect(settings).not.toContain("pre-tool-use.cjs");
+		expect(settings).not.toContain("subagent-stop.cjs");
+		expect(settings).toContain("session-start-lite.cjs");
+		expect(settings).toContain("stop-learn-lite.cjs");
+		expect(settings).not.toContain("stop-verify-lite.cjs");
 	});
 
 	it("lite update prunes skills lite no longer ships, keeps the user's own (even a same bare name) and the sediment", async () => {
@@ -301,7 +303,7 @@ describe("update command", () => {
 		// tamper an existing registration to an outdated command path
 		const before = JSON.parse(readFileSync(settingsPath, "utf-8"));
 		before.hooks.SessionStart[0].hooks[0].command =
-			"node .claude/hooks/session-start-lite.js --OUTDATED";
+			"node .claude/hooks/session-start-lite.cjs --OUTDATED";
 		writeFileSync(settingsPath, JSON.stringify(before));
 
 		const code = await runCommand(updateCommand, "update", []);
@@ -317,7 +319,7 @@ describe("update command", () => {
 		);
 		expect(sessionEntries).toHaveLength(1); // no duplicate registration
 		expect(JSON.stringify(after)).not.toContain("--OUTDATED"); // stale registration refreshed
-		expect(JSON.stringify(after)).toContain("session-start-lite.js");
+		expect(JSON.stringify(after)).toContain("session-start-lite.cjs");
 	});
 
 	it("lite installs codex TOML agents and qoder markdown agents + hooks", async () => {
@@ -359,8 +361,8 @@ describe("update command", () => {
 			"utf-8",
 		);
 		expect(qoderSettings).toContain("UserPromptSubmit");
-		expect(qoderSettings).toContain("session-start-lite.js");
-		expect(qoderSettings).toContain("stop-learn-lite.js");
+		expect(qoderSettings).toContain("session-start-lite.cjs");
+		expect(qoderSettings).toContain("stop-learn-lite.cjs");
 		expect(qoderSettings).toContain("Stop");
 
 		// claude lite also gets the reviewer agents

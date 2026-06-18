@@ -7,9 +7,10 @@ export interface HookEntry {
 	hooks: Array<{ type: string; command: string; timeout?: number }>;
 }
 
-// Script-name fragments that identify a superharness-installed hook command,
-// across both full (.js) and lite (.cjs) modes. Used to recognize our own
-// entries for merge-skip and for removal on mode switch.
+// Script-name fragments that identify a superharness-installed hook command.
+// Matched on the command string, so they stay valid across extension changes
+// (older installs registered .js; current ones ship .cjs). Used to recognize
+// our own entries for merge-skip and for removal on mode switch.
 export const SUPERHARNESS_HOOK_MARKERS = [
 	"session-start",
 	"pre-tool-use",

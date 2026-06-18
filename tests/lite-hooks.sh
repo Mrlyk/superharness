@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behaviour tests for the lite hooks (dist/hooks/*-lite.js, built by tsup) — runs
+# Behaviour tests for the lite hooks (dist/hooks/*-lite.cjs, built by tsup) — runs
 # the real scripts against fixture repos. Asserts trigger/silence behaviour, not
 # message wording. Requires a prior `npm run build` (test:hooks chains it).
 set -uo pipefail
@@ -25,9 +25,9 @@ mkrepo() {
 }
 mkdir -p "$TMP/nogit"
 
-echo "== session-start-lite.js =="
+echo "== session-start-lite.cjs =="
 S="$TMP/s"; mkrepo "$S"; printf '{}' > "$S/package.json"
-ss() { printf '{"cwd":"%s","source":"startup"}' "$1" | node "$HOOKS/session-start-lite.js"; }
+ss() { printf '{"cwd":"%s","source":"startup"}' "$1" | node "$HOOKS/session-start-lite.cjs"; }
 assert_contains "bare project suggests discover" "$(ss "$S")" 'discover'
 mkdir -p "$S/.superharness/learnings"; printf '# Learnings\n- [T](t.md) — x\n' > "$S/.superharness/learnings/INDEX.md"
 assert_contains "injects the learnings index" "$(ss "$S")" 'Past learnings'
@@ -40,13 +40,13 @@ assert_contains "bare AGENTS.md still suggests discover" "$(ss "$S")" 'scan the 
 # AGENTS.md wired with the superharness spec pointer DOES count — nudge stops
 printf 'Read .superharness/spec/guides/index.md before writing code.\n' >> "$S/AGENTS.md"
 assert_empty "wired AGENTS.md stops the discover nudge" "$(ss "$S" | grep -o 'scan the codebase and generate' || true)"
-assert_empty "non-git cwd stays silent" "$(printf '{"cwd":"%s","source":"startup"}' "$TMP/nogit" | node "$HOOKS/session-start-lite.js")"
+assert_empty "non-git cwd stays silent" "$(printf '{"cwd":"%s","source":"startup"}' "$TMP/nogit" | node "$HOOKS/session-start-lite.cjs")"
 
-echo "== session-start-lite.js (UserPromptSubmit / Qoder) =="
+echo "== session-start-lite.cjs (UserPromptSubmit / Qoder) =="
 # Qoder has no SessionStart, so the hook runs on UserPromptSubmit and must inject
 # only on the first prompt of a session (keyed by session_id). S still has the
 # learnings index created above, so there is something to inject.
-ups() { printf '{"cwd":"%s","hook_event_name":"UserPromptSubmit","session_id":"%s"}' "$1" "$2" | node "$HOOKS/session-start-lite.js"; }
+ups() { printf '{"cwd":"%s","hook_event_name":"UserPromptSubmit","session_id":"%s"}' "$1" "$2" | node "$HOOKS/session-start-lite.cjs"; }
 out1="$(ups "$S" qsess1)"
 assert_contains "UserPromptSubmit injects on the first prompt" "$out1" 'Past learnings'
 assert_contains "UserPromptSubmit tags the output with its own event name" "$out1" 'UserPromptSubmit'

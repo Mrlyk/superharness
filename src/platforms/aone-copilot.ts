@@ -30,7 +30,7 @@ export function setupAoneCopilot(
 					hooks: [
 						{
 							type: "command",
-							command: "node .aone_copilot/hooks/session-start.js",
+							command: "node .aone_copilot/hooks/session-start.cjs",
 							timeout: 10,
 						},
 					],
@@ -42,7 +42,7 @@ export function setupAoneCopilot(
 					hooks: [
 						{
 							type: "command",
-							command: "node .aone_copilot/hooks/pre-tool-use.js",
+							command: "node .aone_copilot/hooks/pre-tool-use.cjs",
 							timeout: 30,
 						},
 					],
@@ -53,7 +53,7 @@ export function setupAoneCopilot(
 					hooks: [
 						{
 							type: "command",
-							command: "node .aone_copilot/hooks/subagent-stop.js",
+							command: "node .aone_copilot/hooks/subagent-stop.cjs",
 							timeout: 10,
 						},
 					],

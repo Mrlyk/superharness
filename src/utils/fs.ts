@@ -69,7 +69,11 @@ export function copyHookScripts(
 	packageRoot: string,
 	destHooksDir: string,
 ): number {
-	const hookFiles = ["session-start.js", "pre-tool-use.js", "subagent-stop.js"];
+	const hookFiles = [
+		"session-start.cjs",
+		"pre-tool-use.cjs",
+		"subagent-stop.cjs",
+	];
 	mkdirSync(destHooksDir, { recursive: true });
 	let copied = 0;
 	for (const hookFile of hookFiles) {
@@ -82,9 +86,9 @@ export function copyHookScripts(
 	return copied;
 }
 
-// Lite hooks are TypeScript compiled by tsup to dist/hooks/*-lite.js (same as
+// Lite hooks are TypeScript compiled by tsup to dist/hooks/*-lite.cjs (same as
 // the full hooks), then copied verbatim from there. `files` are the built
-// filenames (e.g. session-start-lite.js).
+// filenames (e.g. session-start-lite.cjs).
 export function copyLiteHooks(
 	packageRoot: string,
 	destHooksDir: string,

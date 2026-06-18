@@ -37,7 +37,7 @@ export function setupCursor(projectDir: string, packageRoot: string): void {
 					hooks: [
 						{
 							type: "command",
-							command: "node .cursor/hooks/session-start.js",
+							command: "node .cursor/hooks/session-start.cjs",
 							timeout: 10,
 						},
 					],
@@ -49,7 +49,7 @@ export function setupCursor(projectDir: string, packageRoot: string): void {
 					hooks: [
 						{
 							type: "command",
-							command: "node .cursor/hooks/pre-tool-use.js",
+							command: "node .cursor/hooks/pre-tool-use.cjs",
 							timeout: 30,
 						},
 					],
@@ -61,7 +61,7 @@ export function setupCursor(projectDir: string, packageRoot: string): void {
 					hooks: [
 						{
 							type: "command",
-							command: "node .cursor/hooks/subagent-stop.js",
+							command: "node .cursor/hooks/subagent-stop.cjs",
 							timeout: 10,
 						},
 					],

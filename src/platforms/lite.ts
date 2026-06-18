@@ -34,7 +34,7 @@ function setupAoneCopilotLite(projectDir: string, packageRoot: string): void {
 					hooks: [
 						{
 							type: "command",
-							command: "node .aone_copilot/hooks/session-start-lite.js",
+							command: "node .aone_copilot/hooks/session-start-lite.cjs",
 							timeout: 10,
 						},
 					],
@@ -45,7 +45,7 @@ function setupAoneCopilotLite(projectDir: string, packageRoot: string): void {
 					hooks: [
 						{
 							type: "command",
-							command: "node .aone_copilot/hooks/stop-learn-lite.js",
+							command: "node .aone_copilot/hooks/stop-learn-lite.cjs",
 							timeout: 15,
 						},
 					],
