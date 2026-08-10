@@ -6,7 +6,6 @@ const META_BLOCK_RE = /(^|\n)_meta:\n(?:[ \t]+.*\n?)*/;
 export interface MetaInfo {
 	superharnessVersion: string;
 	lastUpdatedAt: string;
-	mode?: "lite" | "full";
 }
 
 function renderMetaBlock(meta: MetaInfo): string {
@@ -14,7 +13,6 @@ function renderMetaBlock(meta: MetaInfo): string {
 		META_HEADER,
 		`  superharnessVersion: "${meta.superharnessVersion}"`,
 		`  lastUpdatedAt: "${meta.lastUpdatedAt}"`,
-		...(meta.mode ? [`  mode: "${meta.mode}"`] : []),
 		"",
 	].join("\n");
 }
@@ -56,9 +54,39 @@ export function readPlatforms(configPath: string): string[] | null {
 	return items.length ? items : null;
 }
 
-export function readMode(configPath: string): "lite" | "full" | null {
+export function readProjectName(configPath: string): string | null {
 	if (!existsSync(configPath)) return null;
 	const content = readFileSync(configPath, "utf-8");
-	const m = content.match(/\bmode:\s*["']?(lite|full)["']?/);
-	return m ? (m[1] as "lite" | "full") : null;
+	const match = content.match(
+		/(?:^|\n)project:\n[ \t]+name:\s*["']?([^\n"'#]+)["']?/,
+	);
+	return match?.[1]?.trim() || null;
+}
+
+const PLATFORMS_BLOCK_RE = /(^|\n)platforms:\s*\n(?:[ \t]+-[^\n]*\n?)+/;
+
+/**
+ * 覆写 config.yaml 的 platforms 块，其余内容原样保留；无块则追加。
+ * 返回是否实际写入：文件不存在时跳过并返回 false。
+ */
+export function writePlatforms(
+	configPath: string,
+	platforms: string[],
+): boolean {
+	if (!existsSync(configPath)) return false;
+	const content = readFileSync(configPath, "utf-8");
+	const block = `platforms:\n${platforms.map((p) => `  - ${p}`).join("\n")}\n`;
+
+	let next: string;
+	if (PLATFORMS_BLOCK_RE.test(content)) {
+		next = content.replace(PLATFORMS_BLOCK_RE, (match) => {
+			const leading = match.startsWith("\n") ? "\n" : "";
+			return `${leading}${block}`;
+		});
+	} else {
+		const sep = content.endsWith("\n") ? "\n" : "\n\n";
+		next = `${content}${sep}${block}`;
+	}
+	writeFileSync(configPath, next);
+	return true;
 }

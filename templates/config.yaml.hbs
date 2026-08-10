@@ -1,0 +1,42 @@
+project:
+  name: {{projectName}}
+  type: auto  # auto-detected or: frontend | backend | fullstack | ai-agent
+
+platforms:
+{{platformsBlock}}
+
+# monorepo:
+#   packages:
+#     - frontend
+#     - backend
+
+observability:
+  trace: true
+  summary: true
+
+review:
+  mode: on-demand  # off | on-demand
+
+qa:
+  max_fix_rounds: 3
+  services: []
+  # services:
+  #   - name: my-qa-service
+  #     type: managed
+  #     endpoint: http://localhost:8080
+  #   - name: e2e-tests
+  #     type: autonomous
+  #     command: npm run qa:e2e
+  #     output: .superharness/tasks/{task}/qa-results-e2e.json
+  # Note: the qa command automatically discovers e2e-cases.yaml in each task
+  # and runs its E2E verification. Add only custom QA services above.
+
+telemetry:
+  enabled: false
+  endpoint: 
+  api_key: 
+  # coverage:
+  #   # command is documentation only (how the project runs coverage itself);
+  #   # the CLI never parses or executes it, it only reads lcov_path.
+  #   command: npm run coverage
+  #   lcov_path: coverage/lcov.info

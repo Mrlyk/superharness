@@ -1,10 +1,38 @@
 # Changelog
 
+## 2026-08-10 — 2.2.0
+
+与主开发线全量对齐的大版本同步。**BREAKING**：移除 0.9.x 的 init 级 lite/full 双模式架构（`sh-*` 技能、PlatformAdapter、stop-verify/stop-learn 钩子），统一为单一端到端工作流 + 任务级 profile（默认 full，显式 `[lite]` 标记走轻量实现循环）。
+
+### Added
+
+- **需求访谈链** -- `batch-grill-me` 逐轮收敛整个决策面；`to-prd` 把讨论固化为 prd.md + task.json + contract.md 并自审签字。
+- **轻量两轴执行段** -- `subagent-driven-development` 在共享 worktree 内按波次并行派发 implement 子代理，波后只跑 typecheck；收尾由 Spec 轴与 Standards 轴两个 check 代理同时把关。
+- **E2E 体系** -- `e2e-gen`（门控 + 从 PRD/计划/契约生成用例）与 `e2e-verify`（CLI runner 启动应用、驱动浏览器代理、产出 qa-issues.json 与逐问题证据）；`qa` 成为验证唯一入口，`fix` 走 TDD 修复循环。
+- **自学习体系** -- `learn` 技能 + learn gate 后台 `learn-summarizer` 代理，把会话观察沉淀进 `.superharness/spec/learnings/` 主题 wiki，session-start hook 注入。
+- **任务生命周期 CLI** -- `superharness task`（transition / item start / finish）统一管理 task.json 状态；`trace` 输出执行路径摘要；会话恢复基于 worktree 扫描。
+- **对抗审查** -- `adversarial-review` 技能 + `superharness review` provider 运行时，对已写好的 PRD / 计划做按需对抗审查。
+- **交付物** -- `to-coder`（开发者效率报告）与 `to-tester`（测试影响范围交接）。
+- **setup-superharness** -- 扫描代码库生成 `.superharness/spec/` 并浓缩进 AGENTS.md / CLAUDE.md，支持 JS/TS、Python、Java/Kotlin、Swift。
+- **可选 telemetry** -- 默认关闭；在 `config.yaml` 配置自有 endpoint / api_key 后才启用。
+
+### Changed
+
+- **平台收敛** -- 已实现平台为 claude-code / codex / cursor / qoder；运行时 hook 收敛为 SessionStart 与 UserPromptSubmit（外加可选 Stop telemetry）。
+- **update 自升级** -- `superharness update` 先执行 `npm install superharness@latest -g` 再刷新项目产物；本地 link 开发模式自动跳过升级。
+- **技能重组** -- 全部技能按 core / requirements / implement / quality / delivery / productivity 六类组织，安装时按平台扁平化。
+
+### Removed
+
+- init 级 lite 模式与 `sh-discover` / `sh-clarify` / `sh-test` / `sh-learn` 技能。
+- `stop-verify` / `stop-learn` / PreToolUse / SubagentStop 钩子。
+- HumanEval+ A/B 基准脚本与 `scripts/sync-superskills.mjs`。
+
 ## 2026-06-17
 
 ### Changed
 
-- **lite 终检改为模型自主判断，移除 stop-verify 强制门控** -- 删除 `stop-verify-lite` 钩子（连同 `SUPERHARNESS_VERIFY_MIN_LINES` 阈值、`.verify.json` 游标状态、`hooks.ts` 的 `stop-verify` marker）。是否补测试不再在 Stop 阶段强制阻断收尾，改为在 SessionStart 注入的 `using-superharness-lite` 引导里交给模型按本次改动复杂度自行决定；判断需要时写**正式的项目单测**（提交进仓库、长期沉淀），而非跑完即删的一次性脚本。`sh-test` 仍是全部开发完成后的终检（Spec + Code Review + 测试套件）。Stop 阶段只保留后台学习器 `stop-learn-lite`，三平台（claude-code / codex / qoder）与 aone-copilot 同步摘除该钩子。
+- **lite 终检改为模型自主判断，移除 stop-verify 强制门控** -- 删除 `stop-verify-lite` 钩子（连同 `SUPERHARNESS_VERIFY_MIN_LINES` 阈值、`.verify.json` 游标状态、`hooks.ts` 的 `stop-verify` marker）。是否补测试不再在 Stop 阶段强制阻断收尾，改为在 SessionStart 注入的 `using-superharness-lite` 引导里交给模型按本次改动复杂度自行决定；判断需要时写**正式的项目单测**（提交进仓库、长期沉淀），而非跑完即删的一次性脚本。`sh-test` 仍是全部开发完成后的终检（Spec + Code Review + 测试套件）。Stop 阶段只保留后台学习器 `stop-learn-lite`，三平台（claude-code / codex / qoder）同步摘除该钩子。
 
 ## 2026-06-15 — 0.9.0
 
@@ -16,7 +44,7 @@
 - **自学习（横切核心）** -- 会话中积累的踩坑/修复/决策自动沉淀到 `.superharness/learnings/`（topic wiki，`INDEX.md` 注入后续会话）。`stop-learn` 钩子在会话累积足够新工作时**后台 spawn** 一个 `claude -p` / `codex exec` 学习器离线更新 wiki（游标节流，一个会话可多次触发，非一次性）；`session-start` 钩子注入 learnings 索引。
 - **终检门控（verify-before-done）** -- `stop-verify` 钩子在「改了代码但没跑过」时阻断一次收尾，要求先跑改动+对抗性边界用例自测、只修真实失败、**不重构已通过的代码**。新建未跟踪代码文件无视行阈值一律门控；已跟踪文件的小改守 20 行阈值（`SUPERHARNESS_VERIFY_MIN_LINES` 可调）。重的 Spec + Code Review 双规范检查留给**显式** `/superharness:test` 技能，全部任务完成后跑一次。
 - **discover retarget 到 spec 模型** -- 沿用 SuperSkills 的 discover 能力，但详细规范落到 SuperHarness 的 `.superharness/spec/` 树（非 `conventions.md`），`AGENTS.md` / `CLAUDE.md` 作每会话只加载的薄入口。spec（项目规范）与 learnings（学习沉淀）职责分清，唯一桥是「沉淀成稳定规范后晋升进 spec」。
-- **三平台 lite 接线** -- claude-code（`.claude/skills/` 自动触发 + Stop/SessionStart 钩子）、aone-copilot（`.aone_copilot/`）、codex（`.codex/`，学习器走 `codex exec`）。lite 钩子为提交的 `.cjs`（强制 CommonJS，与项目 `type:module` 无关）。
+- **三平台 lite 接线** -- claude-code（`.claude/skills/` 自动触发 + Stop/SessionStart 钩子）、codex（`.codex/`，学习器走 `codex exec`）、qoder（`.qoder/`）。lite 钩子为提交的 `.cjs`（强制 CommonJS，与项目 `type:module` 无关）。
 - **HumanEval+ A/B 基准（北极星）** -- `tests/bench/heval-lite.sh` 复用社区 HumanEval+ 数据集与评分，A/B 对比裸模型 vs lite 安装。`tests/lite-hooks.sh` 锁定钩子行为（11 用例）。
 - **同步脚本** -- `scripts/sync-superskills.mjs` 把可逐字移植的 SuperSkills 资产（clarify/learn 技能、stop-learn/learn-prompt 钩子）同步进来并做 `superskills→superharness` 改写。
 

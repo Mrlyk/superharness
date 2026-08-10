@@ -1,0 +1,90 @@
+# {{projectName}} Workflow
+
+The per-prompt hook injects only the matching workflow state block. Cursor reads the matching block as its session fallback. Read the full file only when migration or workflow diagnosis requires it.
+
+## Development Flow
+
+1. Resolve requirements and persist a task with `implementation.base_sha`.
+2. Full writes and approves a seam-first plan; to-prd atomically creates Lite's one to three task items from confirmed acceptance slices.
+3. Implementation invokes `superharness:test-driven-development` and records each item through `superharness task item`.
+4. Full runs in one shared task worktree: the controller reads `depends_on`, starts each ready item with `task item start`, dispatches independent implementers in parallel in one message, and records each single-commit result with `task item complete --commit`. Parallelism and conflict handling are the model's own decisions. `executing-plans` runs the same items serially in topological order; Lite remains on its explicit serial main-thread route.
+5. After each wave, the controller runs typecheck only. Check runs **N implementers + 1 two-axis review**: `transition check` → shell preflight → 并行直派 Spec/Standards 两个 check 轴子代理 → 修复或进 finishing.
+6. Finishing owns the only full gate (standard commands plus deduplicated focused/verified gates) for the reviewed HEAD, then completion.
+
+## Conventions
+
+- task.json is the implementation progress source of truth.
+- New tasks do not create implementation protocol files or per-task review artifacts.
+- Dirty recovery preserves existing edits; never reset or stash them.
+- Full work uses an isolated worktree. Lite decides isolation once from checkout ownership.
+- Every task commit must pass its focused verification before it is recorded complete.
+
+## Task Lifecycle
+
+```text
+plan → implement → check → complete
+```
+
+The normal Full path performs three transitions. Review or verification fixes use the legal `check → implement → check` round trip.
+
+## Workflow State Blocks (hook-managed, do not delete)
+
+<!-- [superharness-managed:workflow-states:start] -->
+<!-- [workflow-state:plan]
+当前阶段: 计划编写 (plan)
+- [required] plan task 固化 Outcome、Files/Modules、Public Seams、Behavior Slices、Dependencies、Focused Verification 与 Commit Intent
+- [required] 原子写入 task.json 的 tasks、seams、behavior_slices 与 sprint.total，保留 implementation.base_sha
+- [required] plan 写完后调用 superharness:e2e-gen 执行 gate check；只判定不生成，通过记录 e2e:gate-passed，不通过记录 e2e:skipped
+- [required] 在 Execution Handoff 等待用户明确批准；可选项及其分支规则见 superharness:writing-plans
+- [required] 批准后仅运行一次 superharness task transition {task-id} implement
+- [required] 下一步由获批的 superharness:subagent-driven-development 或 executing-plans 路径推进
+-->
+
+<!-- [workflow-state:implement]
+当前阶段: 实现 (implement)
+- [required] worktree 未建立时先调用 superharness:using-git-worktrees（`superharness task worktree create {task-id} --json`），并复用非空 worktree_path；所有 implementer 共享这一个 worktree
+- [required] Full 先运行 task validate，再按 depends_on 找出就绪任务；dispatch 前对本波每个任务运行 superharness task item {task-id} {n} start
+- [required] 就绪任务可并行 dispatch，一条消息发出多个 implementer；是否并行、并行几个、冲突处理由模型判断，计划文件重叠的任务不同波并行
+- [required] 每个 implement agent 调用 superharness:test-driven-development，只运行声明的 focused verification，结束时恰好一个 commit：`git add -- <exact files>` 加 `git commit --only -- <exact files>`，pathspec 用精确字面量文件列表
+- [required] implementer 返回后逐项 superharness task item {task-id} {n} complete --commit {full-sha}；波后只跑 typecheck（focused verification 已在各 implementer 内通过，finishing 最终 gate 去重兜底），失败派修复 agent
+- [required] in_progress 且 dirty 时保留 diff 并重派 recovery agent；Never reset or stash；resume 按 task.json 续派，不重跑已完成任务的 focused verification
+- [required] 全部 item completed 后仅运行一次 superharness task transition {task-id} check；禁止 per-task reviewer 和 per-task E2E checkpoint
+-->
+
+<!-- [workflow-state:check]
+当前阶段: 最终检查 (check)
+- [required] Check runs N implementers + 1 two-axis review：`superharness task transition {task-id} check` 后先做 shell preflight——`git rev-parse` 校验 implementation.base_sha 可解析、`git diff <base>...HEAD --numstat` 非空且总变更行数不超 12000；超限停下问用户（建议按 task item 分批手动审），不进入审查
+- [required] preflight 通过后同一条消息并行派两个 check 轴子代理并各限 400 词：Spec 轴读 prd/plan（Lite 缺省用 contract + tasks[].seams/behavior_slices）/contract 与 diff，报漏做、超范围、与已批准 plan 相悖的实现并引用需求原文；Standards 轴读 AGENTS.md、.superharness/spec/ 相关规范与 diff，附派发模板内置的 Fowler smell baseline（repo 规范优先、smell 永远 judgement call、跳过工具已强制项），区分硬性违背与判断项
+- [required] 两轴报告分开呈现不合并；Critical/Major 为 blocking：transition 回 implement，DAG 先把 blocking findings 投影成 task-local JSON（{"findings":[{"id":"SPEC/F1","affectedTaskIds":[1]}]}，按 finding 涉及文件对应 tasks[].changed_paths 归属，两轴报告本体不落盘）再用 task group-findings 分组修复（Lite 一个保守串行组不调 CLI），fix commit 落地后回 check 对 fix diff 复看；复看仍有 Critical/Major 停下交用户
+- [required] 两轴通过时的 HEAD 记为 reviewed HEAD；此后到 evidence commit 前的每个代码提交（Minor 修复、verification 失败修复、QA fix）都必须复看一次 fix diff，并把 reviewed HEAD、每个审后 fix commit 的复看结论与 effective HEAD 写入 verification.md 的 Final Review 段
+- [required] final verification 执行前运行一次全局 superharness task observe {task-id} verification-start --detail full，全部通过后记录一次 verification-pass，任一失败记录 verification-fail，环境错误记录 verification-error
+-->
+
+<!-- [workflow-state:complete]
+当前阶段: 收尾 (complete)
+- [required] 完成声明必须引用 Verified Implementation HEAD 的新鲜验证证据；当前 HEAD 必须是该 revision 或其只含 task.json、trace.jsonl、verification.md 的 evidence-only 后代提交链
+- [required] 通过 superharness:finishing-a-development-branch 完成合并、PR、保留或丢弃选择
+-->
+
+<!-- [workflow-state:qa]
+当前阶段: QA (qa)
+- [required] 用户已经选择 QA 后，完整运行自动发现的 E2E 与配置服务
+- [required] 通过时 transition 到 complete；接受风险时记录决定后 transition 到 complete；修复时 transition 到 implement
+-->
+
+<!-- [workflow-state:implement@lite]
+当前阶段: 实现 (implement, lite 档)
+- [required] 主线程直接实现 to-prd 已从确认验收切片原子写入 task.json 的一至三个 item；implement 阶段不得内联创建或改写 items
+- [required] 每项先运行 superharness task item {task-id} {task-number} start，再调用 superharness:test-driven-development 执行 public seam red-before-green
+- [required] focused verification 通过并提交后，以 full SHA 运行 superharness task item {task-id} {task-number} complete --commit {full-sha}
+- [required] worktree_path 已填写即表示隔离决策完成；dirty resume 保留现场并由主线程恢复
+- [required] 全部 item 完成后 transition 到 check，进入共享 whole-task review；禁止 per-task reviewer
+-->
+
+<!-- [workflow-state:complete@lite]
+当前阶段: 收尾 (complete, lite 档)
+- [required] 当前 HEAD 必须等于 Verified Implementation HEAD 或其只含 workflow evidence 的 evidence-only 后代提交链
+- [required] 通过 superharness:finishing-a-development-branch 的 Lite 收尾路径完成任务状态与提交
+- [required] Lite 收尾必须完成测试、final check 与完成证据
+-->
+<!-- [superharness-managed:workflow-states:end] -->

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Learn"
+  short_description: "Persist durable project learnings into a topic wiki"
+  default_prompt: "Use $learn to persist durable learnings from this session."

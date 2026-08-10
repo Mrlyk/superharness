@@ -1,71 +1,69 @@
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { copySkillDir, listSkillDirs } from "../utils/fs.js";
-import { mergeHookConfig, removeSuperharnessHooks } from "../utils/hooks.js";
-import { logSuccess } from "../utils/log.js";
-import type { PlatformAdapter } from "./adapter.js";
+import { copySelectedHookScripts } from "../utils/fs.js";
+import { mergeHookConfig, removeHookCommands } from "../utils/hooks.js";
+import { logSuccess, logWarn } from "../utils/log.js";
 import {
-	AGENT_FORMATS,
-	installAgents,
-	listAgentNames,
-} from "./agent-format.js";
-import {
-	LITE_AGENTS,
-	reconcileLiteHooks,
-	reconcileLiteSkills,
-	removeFullOnlyAgents,
-	removeFullOnlySkills,
-} from "./shared.js";
+	adaptAgentMarkdown,
+	agentTargetsPlatform,
+	parseAgentMd,
+} from "./agent-toml.js";
+import { removeLegacyAgentFiles } from "./shared.js";
+import { installSkills } from "./skill-install.js";
 
-const FORMAT = AGENT_FORMATS.qoder;
-
-function installFull(projectDir: string, packageRoot: string): void {
-	const qoderDir = join(projectDir, ".qoder");
-
-	const skillNames = listSkillDirs(packageRoot);
-	for (const name of skillNames) {
-		copySkillDir(packageRoot, name, join(qoderDir, "skills"));
-	}
-	logSuccess(`Qoder: 已复制 ${skillNames.length} 个 skill 到 .qoder/skills/`);
-
-	// Qoder subagents are Markdown with the same frontmatter contract as the
-	// source (.qoder/agents/<name>.md), so the source is consumed verbatim.
-	const written = installAgents(packageRoot, listAgentNames(packageRoot), {
-		dir: join(qoderDir, "agents"),
-		format: FORMAT,
-	});
-	logSuccess(`Qoder: 已复制 ${written} 个 agent 到 .qoder/agents/`);
-}
-
-function installLite(projectDir: string, packageRoot: string): void {
-	const qoderDir = join(projectDir, ".qoder");
-
-	reconcileLiteSkills(packageRoot, join(qoderDir, "skills"));
-	logSuccess("Qoder (lite): 已复制 skill 到 .qoder/skills/");
-
-	installAgents(packageRoot, LITE_AGENTS, {
-		dir: join(qoderDir, "agents"),
-		format: FORMAT,
+export function setupQoder(projectDir: string, packageRoot: string): void {
+	// 复制 skill 到 .qoder/skills/（带 superharness- 前缀）
+	const count = installSkills({
+		style: "prefixed-dir",
+		destDir: join(projectDir, ".qoder", "skills"),
+		packageRoot,
+		platform: "qoder",
 	});
 	logSuccess(
-		`Qoder (lite): 已复制 ${LITE_AGENTS.length} 个 agent 到 .qoder/agents/`,
+		`Qoder: 已复制 ${count} 个 skill 到 .qoder/skills/（superharness- 前缀）`,
 	);
 
-	const copied = reconcileLiteHooks(packageRoot, join(qoderDir, "hooks"));
-	if (copied > 0) logSuccess(`Qoder (lite): 已复制 ${copied} 个 hook`);
+	const agentCount = installQoderAgents(projectDir, packageRoot);
+	if (agentCount > 0) {
+		logSuccess(`Qoder: 已复制 ${agentCount} 个 agent 到 .qoder/agents/`);
+	}
 
-	// Qoder hooks live under "hooks" in .qoder/settings.json (PascalCase events,
-	// same shape as Claude Code's settings.json). Qoder has NO SessionStart event,
-	// so the operating-manual injection is registered on UserPromptSubmit instead
-	// — session-start-lite guards on session_id to inject only on the first prompt.
-	removeSuperharnessHooks(join(qoderDir, "settings.json"));
-	mergeHookConfig(join(qoderDir, "settings.json"), {
+	// 先清理 settings.json 中的托管旧命令，再复制/删除 hook 脚本——
+	// 清理后仍引用废弃脚本的只剩用户链式命令，据此决定脚本文件去留
+	const settingsPath = join(projectDir, ".qoder", "settings.json");
+	removeHookCommands(
+		settingsPath,
+		new Set([
+			"node .qoder/hooks/pre-tool-use.js",
+			"node .qoder/hooks/subagent-stop.js",
+		]),
+	);
+	const hooksCopied = copySelectedHookScripts(
+		packageRoot,
+		join(projectDir, ".qoder", "hooks"),
+		{
+			hookFiles: ["qoder-user-prompt-submit.js", "telemetry-stop.js"],
+			referencingConfigs: [settingsPath],
+		},
+	);
+	if (hooksCopied > 0) {
+		logSuccess(`Qoder: 已复制 ${hooksCopied} 个 hook 到 .qoder/hooks/`);
+	} else {
+		logWarn("Qoder: hook 脚本未找到 (需要先 npm run build)");
+	}
+	mergeHookConfig(settingsPath, {
 		UserPromptSubmit: [
 			{
 				hooks: [
 					{
 						type: "command",
-						command: "node .qoder/hooks/session-start-lite.cjs",
-						timeout: 10,
+						command: "node .qoder/hooks/qoder-user-prompt-submit.js",
 					},
 				],
 			},
@@ -75,25 +73,51 @@ function installLite(projectDir: string, packageRoot: string): void {
 				hooks: [
 					{
 						type: "command",
-						command: "node .qoder/hooks/stop-learn-lite.cjs",
-						timeout: 15,
+						command: "node .qoder/hooks/telemetry-stop.js --platform qoder",
 					},
 				],
 			},
 		],
 	});
-	logSuccess("Qoder (lite): 已合并 settings.json (UserPromptSubmit + Stop)");
+	logSuccess("Qoder: 已创建 settings.json (UserPromptSubmit + Stop)");
+	logWarn(
+		"Qoder: 使用 UserPromptSubmit 实现 session-start 等价注入，并按 session_id 防重复注入",
+	);
+	logWarn(
+		"Qoder: skills 目录改为 superharness- 前缀命名，旧的无前缀 skill 目录可手动删除",
+	);
 }
 
-function uninstallFull(projectDir: string, packageRoot: string): void {
-	const qoderDir = join(projectDir, ".qoder");
-	removeFullOnlySkills(packageRoot, join(qoderDir, "skills"));
-	removeFullOnlyAgents(packageRoot, join(qoderDir, "agents"), FORMAT.ext);
-	logSuccess("Qoder: 已移除 full 专属 skill 与 agent");
+/** 将包内 agents/*.md 按 Qoder 官方 markdown 格式写入 .qoder/agents/，返回成功数量。 */
+function installQoderAgents(projectDir: string, packageRoot: string): number {
+	const agentsSrc = join(packageRoot, "agents");
+	if (!existsSync(agentsSrc)) return 0;
+	const agentsDir = join(projectDir, ".qoder", "agents");
+	mkdirSync(agentsDir, { recursive: true });
+	removeLegacyAgentFiles(agentsDir, ".md");
+	let count = 0;
+	for (const file of readdirSync(agentsSrc).filter((f) => f.endsWith(".md"))) {
+		const content = readFileSync(join(agentsSrc, file), "utf-8");
+		if (!agentTargetsPlatform(content, "qoder")) continue;
+		const parsed = parseAgentMd(content);
+		if (!parsed) {
+			logWarn(`Qoder: agent 文件解析失败，跳过 ${file}`);
+			continue;
+		}
+		const destFile = join(agentsDir, `${parsed.name}.md`);
+		if (!canReplaceQoderAgent(destFile, parsed.description)) continue;
+		writeFileSync(destFile, adaptAgentMarkdown(content, "qoder"));
+		count++;
+	}
+	return count;
 }
 
-export const qoderAdapter: PlatformAdapter = {
-	installFull,
-	installLite,
-	uninstallFull,
-};
+/** 新文件可写；既有文件仅在描述仍匹配 canonical agent 时视为托管产物。 */
+function canReplaceQoderAgent(
+	destFile: string,
+	canonicalDescription: string,
+): boolean {
+	if (!existsSync(destFile)) return true;
+	const installed = parseAgentMd(readFileSync(destFile, "utf-8"));
+	return installed?.description === canonicalDescription;
+}

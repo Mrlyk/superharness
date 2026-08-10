@@ -14,6 +14,17 @@
 		"indentStyle": "tab"
 	},
 	"files": {
-		"ignore": ["dist/", "node_modules/", "examples/"]
+		"ignore": [
+			"package.json",
+			".superharness/",
+			".worktrees/",
+			"dist/",
+			"node_modules/",
+			"examples/",
+			".agents/**",
+			".claude/**",
+			".codex/**",
+			"skills/quality/e2e-verify/references/templates/"
+		]
 	}
 }

@@ -1,146 +1,118 @@
+import {
+	cpSync,
+	existsSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import {
-	copyHookScripts,
-	copySkillToCommands,
-	listSkillDirs,
-} from "../utils/fs.js";
-import { mergeHookConfig, removeSuperharnessHooks } from "../utils/hooks.js";
+import { copySelectedHookScripts } from "../utils/fs.js";
+import { mergeHookConfig, removeHookCommands } from "../utils/hooks.js";
 import { logSuccess, logWarn } from "../utils/log.js";
-import type { PlatformAdapter } from "./adapter.js";
-import {
-	AGENT_FORMATS,
-	installAgents,
-	listAgentNames,
-} from "./agent-format.js";
-import {
-	FULL_JS_HOOKS,
-	LITE_AGENTS,
-	LITE_SKILLS,
-	reconcileLiteHooks,
-	reconcileLiteSkills,
-	removeFullOnlyAgents,
-	rmIfExists,
-} from "./shared.js";
+import { adaptAgentMarkdown, agentTargetsPlatform } from "./agent-toml.js";
+import { removeLegacyAgentFiles } from "./shared.js";
+import { installSkills } from "./skill-install.js";
 
-const FORMAT = AGENT_FORMATS["claude-code"];
+function claudeHookCommand(file: string): string {
+	return `node "\${CLAUDE_PROJECT_DIR}/.claude/hooks/${file}"`;
+}
 
-function installFull(projectDir: string, packageRoot: string): void {
+const LEGACY_CLAUDE_HOOK_COMMANDS = new Set(
+	[
+		"session-start.js",
+		"pre-tool-use.js",
+		"subagent-start.js",
+		"subagent-stop.js",
+		"user-prompt-submit.js",
+	].map((file) => `node .claude/hooks/${file}`),
+);
+
+export function setupClaudeCode(projectDir: string, packageRoot: string): void {
 	const claudeDir = join(projectDir, ".claude");
 	const commandsDir = join(claudeDir, "commands", "superharness");
+	const agentsDir = join(claudeDir, "agents");
+	const hooksDir = join(claudeDir, "hooks");
 
-	// 1. Skills as slash commands
-	const skillNames = listSkillDirs(packageRoot);
-	for (const name of skillNames) {
-		copySkillToCommands(packageRoot, name, commandsDir);
-	}
+	// 1. 复制 skill。superharness 命名空间目录整体由我们托管，先清空重建，
+	// 保证包里已删除的 skill（孤儿目录）在用户项目里也随之消失。
+	const count = installSkills({
+		style: "namespace-dir",
+		destDir: commandsDir,
+		packageRoot,
+		platform: "claude-code",
+	});
 	logSuccess(
-		`Claude Code: 已复制 ${skillNames.length} 个 skill 到 .claude/commands/superharness/`,
+		`Claude Code: 已复制 ${count} 个 skill 到 .claude/commands/superharness/`,
 	);
 
-	// 2. Agents (Markdown passthrough)
-	const written = installAgents(packageRoot, listAgentNames(packageRoot), {
-		dir: join(claudeDir, "agents"),
-		format: FORMAT,
-	});
-	logSuccess(`Claude Code: 已复制 ${written} 个 agent 到 .claude/agents/`);
+	// 2. 复制 agent（先清理已废弃的托管 agent，用户自建文件不动）
+	const agentsSrc = join(packageRoot, "agents");
+	if (existsSync(agentsSrc)) {
+		removeLegacyAgentFiles(agentsDir);
+		cpSync(agentsSrc, agentsDir, { recursive: true });
+		for (const file of readdirSync(agentsSrc).filter((entry) =>
+			entry.endsWith(".md"),
+		)) {
+			const path = join(agentsDir, file);
+			const content = readFileSync(path, "utf-8");
+			// cpSync 已整目录复制，声明了其他平台的 agent 在此移除
+			if (!agentTargetsPlatform(content, "claude")) {
+				rmSync(path, { force: true });
+				continue;
+			}
+			const cleaned = adaptAgentMarkdown(content, "claude");
+			if (cleaned !== content) writeFileSync(path, cleaned);
+		}
+		logSuccess("Claude Code: 已复制 agent 到 .claude/agents/");
+	}
 
-	// 3. Hook scripts
-	const hooksCopied = copyHookScripts(packageRoot, join(claudeDir, "hooks"));
+	// 3. 先清理 settings.json 中的托管旧命令，再复制/删除 hook 脚本——
+	// 清理后仍引用废弃脚本的只剩用户链式命令，据此决定脚本文件去留
+	const settingsPath = join(projectDir, ".claude", "settings.json");
+	removeHookCommands(
+		settingsPath,
+		new Set([
+			...LEGACY_CLAUDE_HOOK_COMMANDS,
+			claudeHookCommand("pre-tool-use.js"),
+			claudeHookCommand("subagent-start.js"),
+			claudeHookCommand("subagent-stop.js"),
+		]),
+	);
+	const hooksCopied = copySelectedHookScripts(packageRoot, hooksDir, {
+		hookFiles: [
+			"session-start.js",
+			"user-prompt-submit.js",
+			"telemetry-stop.js",
+		],
+		referencingConfigs: [settingsPath],
+	});
 	if (hooksCopied > 0) {
 		logSuccess(`Claude Code: 已复制 ${hooksCopied} 个 hook 到 .claude/hooks/`);
 	} else {
 		logWarn("Claude Code: hook 脚本未找到 (需要先 npm run build)");
 	}
 
-	// 4. settings.json
-	mergeHookConfig(join(claudeDir, "settings.json"), {
+	// 4. 合并 settings.json
+	mergeHookConfig(settingsPath, {
 		SessionStart: [
 			{
-				matcher: "startup|clear|compact",
+				matcher: "startup|resume|clear|compact",
 				hooks: [
 					{
 						type: "command",
-						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.cjs"',
+						command: claudeHookCommand("session-start.js"),
 						timeout: 10,
 					},
 				],
 			},
 		],
-		PreToolUse: [
+		UserPromptSubmit: [
 			{
-				matcher: "Task",
 				hooks: [
 					{
 						type: "command",
-						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.cjs"',
-						timeout: 30,
-					},
-				],
-			},
-			{
-				matcher: "Agent",
-				hooks: [
-					{
-						type: "command",
-						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.cjs"',
-						timeout: 30,
-					},
-				],
-			},
-		],
-		SubagentStop: [
-			{
-				matcher: "check",
-				hooks: [
-					{
-						type: "command",
-						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-stop.cjs"',
-						timeout: 10,
-					},
-				],
-			},
-		],
-	});
-	logSuccess(
-		"Claude Code: 已合并 settings.json (SessionStart + PreToolUse + SubagentStop)",
-	);
-}
-
-function installLite(projectDir: string, packageRoot: string): void {
-	const claudeDir = join(projectDir, ".claude");
-
-	// Install as Claude Code skills (.claude/skills/) so they auto-trigger by
-	// description — not slash commands the user has to type by hand.
-	reconcileLiteSkills(packageRoot, join(claudeDir, "skills"));
-	logSuccess(
-		`Claude Code (lite): 已安装 ${LITE_SKILLS.length} 个 skill 到 .claude/skills/`,
-	);
-
-	installAgents(packageRoot, LITE_AGENTS, {
-		dir: join(claudeDir, "agents"),
-		format: FORMAT,
-	});
-
-	const copied = reconcileLiteHooks(packageRoot, join(claudeDir, "hooks"));
-	if (copied > 0) logSuccess(`Claude Code (lite): 已复制 ${copied} 个 hook`);
-
-	// Reconcile hook registrations: strip our prior entries then re-add the
-	// current set, so a changed command/timeout or a newly-added hook is picked
-	// up on update (mergeHookConfig alone skips events we already registered).
-	removeSuperharnessHooks(join(claudeDir, "settings.json"));
-	mergeHookConfig(join(claudeDir, "settings.json"), {
-		SessionStart: [
-			{
-				matcher: "startup|clear|compact",
-				hooks: [
-					{
-						type: "command",
-						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-lite.cjs"',
+						command: claudeHookCommand("user-prompt-submit.js"),
 						timeout: 10,
 					},
 				],
@@ -151,28 +123,14 @@ function installLite(projectDir: string, packageRoot: string): void {
 				hooks: [
 					{
 						type: "command",
-						command:
-							'node "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-learn-lite.cjs"',
-						timeout: 15,
+						command: `${claudeHookCommand("telemetry-stop.js")} --platform claude-code`,
+						timeout: 10,
 					},
 				],
 			},
 		],
 	});
-	logSuccess("Claude Code (lite): 已合并 settings.json (SessionStart + Stop)");
+	logSuccess(
+		"Claude Code: 已合并 settings.json (SessionStart + UserPromptSubmit + Stop)",
+	);
 }
-
-function uninstallFull(projectDir: string, packageRoot: string): void {
-	const claudeDir = join(projectDir, ".claude");
-	rmIfExists(join(claudeDir, "commands", "superharness"));
-	removeFullOnlyAgents(packageRoot, join(claudeDir, "agents"), FORMAT.ext);
-	for (const h of FULL_JS_HOOKS) rmIfExists(join(claudeDir, "hooks", h));
-	removeSuperharnessHooks(join(claudeDir, "settings.json"));
-	logSuccess("Claude Code: 已移除 full 产物 (commands/agents/hooks/settings)");
-}
-
-export const claudeCodeAdapter: PlatformAdapter = {
-	installFull,
-	installLite,
-	uninstallFull,
-};

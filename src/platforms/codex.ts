@@ -1,70 +1,106 @@
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { copySkillDir, listSkillDirs } from "../utils/fs.js";
-import { mergeHookConfig, removeSuperharnessHooks } from "../utils/hooks.js";
-import { logSuccess } from "../utils/log.js";
-import type { PlatformAdapter } from "./adapter.js";
+import { copySelectedHookScripts } from "../utils/fs.js";
+import { mergeHookConfig, removeHookCommands } from "../utils/hooks.js";
+import { logSuccess, logWarn } from "../utils/log.js";
+import { resolveAgentModel } from "./agent-models.js";
 import {
-	AGENT_FORMATS,
-	installAgents,
-	listAgentNames,
-} from "./agent-format.js";
-import {
-	LITE_AGENTS,
-	reconcileLiteHooks,
-	reconcileLiteSkills,
-	removeFullOnlyAgents,
-	removeFullOnlySkills,
-} from "./shared.js";
+	agentTargetsPlatform,
+	agentToToml,
+	parseAgentMd,
+} from "./agent-toml.js";
+import { removeLegacyAgentFiles } from "./shared.js";
+import { installSkills } from "./skill-install.js";
 
-const FORMAT = AGENT_FORMATS.codex;
-
-function installFull(projectDir: string, packageRoot: string): void {
-	const codexDir = join(projectDir, ".codex");
-
-	const skillNames = listSkillDirs(packageRoot);
-	for (const name of skillNames) {
-		copySkillDir(packageRoot, name, join(codexDir, "skills"));
-	}
-	logSuccess(`Codex: 已复制 ${skillNames.length} 个 skill 到 .codex/skills/`);
-
-	// Codex consumes subagents as TOML (.codex/agents/<name>.toml).
-	const written = installAgents(packageRoot, listAgentNames(packageRoot), {
-		dir: join(codexDir, "agents"),
-		format: FORMAT,
-	});
-	logSuccess(`Codex: 已生成 ${written} 个 agent 到 .codex/agents/ (TOML)`);
+function codexHookCommand(file: string): string {
+	return `node "$(git rev-parse --show-toplevel)/.codex/hooks/${file}"`;
 }
 
-function installLite(projectDir: string, packageRoot: string): void {
-	const codexDir = join(projectDir, ".codex");
+const LEGACY_RELATIVE_HOOK_COMMANDS = new Set(
+	[
+		"session-start.js",
+		"pre-tool-use.js",
+		"subagent-start.js",
+		"subagent-stop.js",
+		"user-prompt-submit.js",
+	].map((file) => `node .codex/hooks/${file}`),
+);
 
-	reconcileLiteSkills(packageRoot, join(codexDir, "skills"));
-	logSuccess("Codex (lite): 已复制 skill 到 .codex/skills/");
-
-	installAgents(packageRoot, LITE_AGENTS, {
-		dir: join(codexDir, "agents"),
-		format: FORMAT,
+export function setupCodex(projectDir: string, packageRoot: string): void {
+	// 1. 复制 skill 到官方仓库级发现路径 .agents/skills/（带 superharness- 前缀）
+	const count = installSkills({
+		style: "prefixed-dir",
+		destDir: join(projectDir, ".agents", "skills"),
+		packageRoot,
+		platform: "codex",
 	});
 	logSuccess(
-		`Codex (lite): 已生成 ${LITE_AGENTS.length} 个 agent 到 .codex/agents/ (TOML)`,
+		`Codex: 已复制 ${count} 个 skill 到 .agents/skills/（superharness- 前缀）`,
 	);
 
-	const copied = reconcileLiteHooks(packageRoot, join(codexDir, "hooks"));
-	if (copied > 0) logSuccess(`Codex (lite): 已复制 ${copied} 个 hook`);
+	// 1b. 清理旧安装路径
+	cleanupLegacyCodexSkills(projectDir);
 
-	// Codex consumes the same hook-JSON shape (PascalCase events). The background
-	// learner runs via `codex exec`, selected by SUPERHARNESS_LEARN_CLI=codex set
-	// inline on the command.
-	removeSuperharnessHooks(join(codexDir, "hooks.json"));
+	// 2. 转换 agent md 为 Codex 官方 TOML（.codex/agents/，裸名）
+	const agentCount = installCodexAgents(projectDir, packageRoot);
+	if (agentCount > 0) {
+		logSuccess(`Codex: 已转换 ${agentCount} 个 agent 到 .codex/agents/`);
+	}
+
+	// 3. 先清理 hooks.json 中的托管旧命令，再复制/删除 hook 脚本——
+	// 清理后仍引用废弃脚本的只剩用户链式命令，据此决定脚本文件去留
+	const hooksJsonPath = join(projectDir, ".codex", "hooks.json");
+	normalizeLegacyHookConfig(hooksJsonPath);
+	const hooksCopied = copySelectedHookScripts(
+		packageRoot,
+		join(projectDir, ".codex", "hooks"),
+		{
+			hookFiles: [
+				"session-start.js",
+				"user-prompt-submit.js",
+				"telemetry-stop.js",
+			],
+			referencingConfigs: [hooksJsonPath],
+		},
+	);
+	if (hooksCopied > 0) {
+		logSuccess(`Codex: 已复制 ${hooksCopied} 个 hook 到 .codex/hooks/`);
+	} else {
+		logWarn("Codex: hook 脚本未找到 (需要先 npm run build)");
+	}
+
+	// 4. 写 .codex/hooks.json。状态转换由父线程显式调用 task transition。
+	// codex 严格校验 hooks.json：顶层只允许 hooks 字段（官方 schema），
+	// 带 version 会整个解析失败（unknown field `version`），故第三参传 false，
+	// 并在下方清理旧版本 superharness 写入的 version 字段
 	mergeHookConfig(
-		join(codexDir, "hooks.json"),
+		hooksJsonPath,
 		{
 			SessionStart: [
+				{
+					matcher: "startup|resume|clear|compact",
+					hooks: [
+						{
+							type: "command",
+							command: codexHookCommand("session-start.js"),
+							timeout: 10,
+						},
+					],
+				},
+			],
+			UserPromptSubmit: [
 				{
 					hooks: [
 						{
 							type: "command",
-							command: "node .codex/hooks/session-start-lite.cjs",
+							command: codexHookCommand("user-prompt-submit.js"),
 							timeout: 10,
 						},
 					],
@@ -75,30 +111,93 @@ function installLite(projectDir: string, packageRoot: string): void {
 					hooks: [
 						{
 							type: "command",
-							command:
-								"SUPERHARNESS_LEARN_CLI=codex node .codex/hooks/stop-learn-lite.cjs",
-							timeout: 15,
+							command: `${codexHookCommand("telemetry-stop.js")} --platform codex`,
+							timeout: 10,
 						},
 					],
 				},
 			],
 		},
-		true,
+		false,
 	);
 	logSuccess(
-		"Codex (lite): 已写 hooks.json (SessionStart + Stop，学习走 codex exec)",
+		"Codex: 已创建 hooks.json (SessionStart + UserPromptSubmit + Stop)",
 	);
+
+	// 5. Codex 首次加载仓库 Hook 时需要用户审查并信任。
+	logWarn("Codex: 首次使用请在 codex 内运行 /hooks 审查并信任本仓库的 hooks");
+	// additionalContext 对话可见性需信任后交互式确认；headless 未信任场景下 hook 触发但注入不可见
+	// （2026-07-06 codex-cli 0.142.5 实测）
 }
 
-function uninstallFull(projectDir: string, packageRoot: string): void {
-	const codexDir = join(projectDir, ".codex");
-	removeFullOnlySkills(packageRoot, join(codexDir, "skills"));
-	removeFullOnlyAgents(packageRoot, join(codexDir, "agents"), FORMAT.ext);
-	logSuccess("Codex: 已移除 full 专属 skill 与 agent");
+// 合并器按完整 command 判定所有权。迁移到 git-root 命令前，先移除旧的
+// 精确相对路径命令，防止同一事件被注册两次；链式或用户命令保持原样。
+// 同时清理旧版本写入且会让 Codex 拒绝整个配置的 version 字段。
+function normalizeLegacyHookConfig(hooksJsonPath: string): void {
+	if (!existsSync(hooksJsonPath)) return;
+	removeHookCommands(
+		hooksJsonPath,
+		new Set([
+			...LEGACY_RELATIVE_HOOK_COMMANDS,
+			codexHookCommand("pre-tool-use.js"),
+			codexHookCommand("subagent-start.js"),
+			codexHookCommand("subagent-stop.js"),
+		]),
+	);
+	try {
+		const config = JSON.parse(readFileSync(hooksJsonPath, "utf-8")) as {
+			version?: unknown;
+		};
+		if ("version" in config) {
+			config.version = undefined;
+			writeFileSync(hooksJsonPath, `${JSON.stringify(config, null, 2)}\n`);
+		}
+	} catch {
+		// 解析失败交给 mergeHookConfig 的既有兜底（重建新文件）
+	}
 }
 
-export const codexAdapter: PlatformAdapter = {
-	installFull,
-	installLite,
-	uninstallFull,
-};
+// 旧安装路径 .codex/skills/ 下的 superharness- 前缀目录是托管产物，自动清理；
+// 非前缀内容（用户自建）保留，目录清空后整体删除。
+function cleanupLegacyCodexSkills(projectDir: string): void {
+	const legacyDir = join(projectDir, ".codex", "skills");
+	if (!existsSync(legacyDir)) return;
+	let removed = 0;
+	for (const entry of readdirSync(legacyDir)) {
+		if (!entry.startsWith("superharness-")) continue;
+		rmSync(join(legacyDir, entry), { recursive: true, force: true });
+		removed++;
+	}
+	if (readdirSync(legacyDir).length === 0) {
+		rmSync(legacyDir, { recursive: true, force: true });
+	}
+	// 只有实际删除过托管目录才宣称清理过；目录里只有用户内容时保持沉默
+	if (removed > 0) {
+		logSuccess("Codex: 已清理旧安装路径 .codex/skills/ 中的托管 skill");
+	}
+}
+
+/** 将包内 agents/*.md 转换为 Codex agent TOML 写入 .codex/agents/，返回成功数量。 */
+function installCodexAgents(projectDir: string, packageRoot: string): number {
+	const agentsSrc = join(packageRoot, "agents");
+	if (!existsSync(agentsSrc)) return 0;
+	const agentsDir = join(projectDir, ".codex", "agents");
+	mkdirSync(agentsDir, { recursive: true });
+	removeLegacyAgentFiles(agentsDir, ".toml");
+	let count = 0;
+	for (const file of readdirSync(agentsSrc).filter((f) => f.endsWith(".md"))) {
+		const content = readFileSync(join(agentsSrc, file), "utf-8");
+		if (!agentTargetsPlatform(content, "codex")) continue;
+		const parsed = parseAgentMd(content);
+		if (!parsed) {
+			logWarn(`Codex: agent 文件解析失败，跳过 ${file}`);
+			continue;
+		}
+		writeFileSync(
+			join(agentsDir, `${parsed.name}.toml`),
+			agentToToml(parsed, resolveAgentModel("codex", parsed.name)),
+		);
+		count++;
+	}
+	return count;
+}
