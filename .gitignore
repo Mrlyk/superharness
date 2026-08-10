@@ -3,10 +3,9 @@ dist/
 examples/
 *.tsbuildinfo
 .DS_Store
-.idea
-skills/*-workspace/
-.superskills/
-tests/bench/results/
-# local self-install (dogfooding) — not part of the package
-.claude/
-.superharness/
+.idea/
+.worktrees/
+skills/*/*-workspace/.worktrees/
+
+# 云构建记录
+build-cloud.json

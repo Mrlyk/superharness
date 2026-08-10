@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
+import { e2eCommand } from "./commands/e2e.js";
 import { initCommand } from "./commands/init.js";
+import { qaCommand } from "./commands/qa.js";
+import { reviewCommand } from "./commands/review.js";
+import { taskCommand } from "./commands/task.js";
+import { telemetryCommand } from "./commands/telemetry.js";
 import { traceCommand } from "./commands/trace.js";
 import { updateCommand } from "./commands/update.js";
 
@@ -18,5 +23,10 @@ program
 program.addCommand(initCommand);
 program.addCommand(updateCommand);
 program.addCommand(traceCommand);
+program.addCommand(taskCommand);
+program.addCommand(e2eCommand);
+program.addCommand(qaCommand);
+program.addCommand(reviewCommand);
+program.addCommand(telemetryCommand);
 
-program.parse();
+await program.parseAsync();

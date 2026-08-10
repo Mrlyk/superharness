@@ -15,10 +15,21 @@ export default defineConfig([
 	{
 		entry: {
 			"hooks/session-start": "src/hooks/session-start.ts",
-			"hooks/pre-tool-use": "src/hooks/pre-tool-use.ts",
-			"hooks/subagent-stop": "src/hooks/subagent-stop.ts",
-			"hooks/session-start-lite": "src/hooks/session-start-lite.ts",
-			"hooks/stop-learn-lite": "src/hooks/stop-learn-lite.ts",
+			"hooks/user-prompt-submit": "src/hooks/user-prompt-submit.ts",
+			"hooks/qoder-user-prompt-submit": "src/hooks/qoder-user-prompt-submit.ts",
+			"hooks/telemetry-stop": "src/hooks/telemetry-stop.ts",
+		},
+		format: ["esm"],
+		target: "node20",
+		outDir: "dist",
+		splitting: false,
+		sourcemap: true,
+		dts: false,
+	},
+	{
+		entry: {
+			"internal/update-project": "src/internal/update-project.ts",
+			"internal/telemetry-completion": "src/internal/telemetry-completion.ts",
 		},
 		format: ["esm"],
 		target: "node20",

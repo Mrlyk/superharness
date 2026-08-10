@@ -1,0 +1,374 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1110" width="1720" height="1110">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 24px; font-weight: 600; fill: rgba(26,29,36,0.88); }
+    .sub { font-size: 15px; font-weight: 600; fill: rgba(26,29,36,0.65); }
+    .hb  { font-size: 15px; font-weight: 600; fill: rgba(26,29,36,0.88); }
+    .nm  { font-size: 16px; font-weight: 500; fill: rgba(26,29,36,0.88); }
+    .sm  { font-size: 13px; fill: rgba(26,29,36,0.65); }
+    .tag { font-size: 12px; font-weight: 500; fill: rgba(26,29,36,0.45); letter-spacing: 0.08em; }
+    .al  { font-size: 13px; fill: rgba(26,29,36,0.65); }
+    .st  { font-size: 15px; font-weight: 600; fill: #1d63ff; }
+    .nd  { font-size: 14px; font-weight: 600; fill: rgba(26,29,36,0.88); }
+    .ndm { font-size: 14px; font-weight: 600; fill: rgba(26,29,36,0.45); }
+    .cn  { font-size: 13px; font-weight: 500; fill: rgba(26,29,36,0.88); }
+    .cnm { font-size: 13px; font-weight: 500; fill: rgba(26,29,36,0.45); }
+    .cd  { font-size: 11px; fill: rgba(26,29,36,0.55); }
+    .cdm { font-size: 11px; fill: rgba(26,29,36,0.38); }
+    .hn  { font-size: 12px; font-weight: 600; fill: rgba(26,29,36,0.88); }
+    .hd  { font-size: 10px; fill: rgba(26,29,36,0.55); }
+    .pl  { font-size: 12px; fill: rgba(26,29,36,0.65); }
+    .fn  { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, "PingFang SC", monospace; font-size: 10.5px; fill: rgba(26,29,36,0.65); }
+  </style>
+  <defs>
+    <marker id="arrow-primary" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.8 L7,4 L0,7.2 Z" fill="#1d63ff"/>
+    </marker>
+    <marker id="arrow-optional" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.8 L7,4 L0,7.2 Z" fill="#9498a0"/>
+    </marker>
+    <marker id="arrow-feedback" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.8 L7,4 L0,7.2 Z" fill="#5b3a9b"/>
+    </marker>
+    <marker id="arrow-human" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.8 L7,4 L0,7.2 Z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-context" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.8 L7,4 L0,7.2 Z" fill="#52c41a"/>
+    </marker>
+    <marker id="arrow-error" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.8 L7,4 L0,7.2 Z" fill="#ef4444"/>
+    </marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#ffffff"/>
+
+  <text x="48" y="52" class="ttl">superharness 架构演进：从固定工作流到插件式工具包</text>
+  <text x="48" y="80" class="sm">1.0（v0.9 一代）流水线全家桶　→　2.0.0：implement 唯一核心 + 按需 toolkit 簇</text>
+
+  <!-- ========== 左面板：1.0 工作流模式 ========== -->
+  <rect x="48" y="110" width="500" height="850" rx="8" fill="#fafafa" stroke="#f0f0f0" stroke-width="1"/>
+  <text x="68" y="142" class="sub">1.0 工作流模式（第一代 · v0.9）</text>
+  <text x="68" y="164" class="sm">go 起手 · 五阶段状态机 · review 内嵌流水线 · 全流程必经</text>
+
+  <!-- 状态机侧轨（容器先画） -->
+  <text x="455" y="268" class="sm" text-anchor="middle">五阶段状态机</text>
+
+  <!-- 主链连线 -->
+  <path d="M 208 224 L 208 280" fill="none" stroke="#1d63ff" stroke-width="1.5" marker-end="url(#arrow-primary)" data-connection="true" data-motion-order="0"/>
+  <path d="M 208 336 L 208 392" fill="none" stroke="#1d63ff" stroke-width="1.5" marker-end="url(#arrow-primary)" data-connection="true" data-motion-order="1"/>
+  <path d="M 208 448 L 208 504" fill="none" stroke="#1d63ff" stroke-width="1.5" marker-end="url(#arrow-primary)" data-connection="true" data-motion-order="2"/>
+  <path d="M 208 572 L 208 628" fill="none" stroke="#1d63ff" stroke-width="1.5" marker-end="url(#arrow-primary)" data-connection="true" data-motion-order="3"/>
+  <path d="M 208 684 L 208 740" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="4"/>
+
+  <!-- 状态机转移 -->
+  <path d="M 455 325 L 455 403" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="11"/>
+  <path d="M 455 437 L 455 521" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="12"/>
+  <path d="M 455 555 L 455 639" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="13"/>
+  <path d="M 455 673 L 455 751" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="14"/>
+  <!-- 流水线 ↔ 状态对应（软关联，无箭头） -->
+  <path d="M 328 310 L 400 310" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="3 4"/>
+  <path d="M 328 422 L 400 422" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="3 4"/>
+  <path d="M 328 540 L 400 540" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="3 4"/>
+  <path d="M 328 658 L 400 658" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="3 4"/>
+  <path d="M 328 770 L 400 770" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="3 4"/>
+
+  <!-- 主链节点 -->
+  <g>
+    <rect x="88" y="180" width="240" height="44" rx="22" fill="#ffffff" stroke="#1d63ff" stroke-width="1.5"/>
+    <text x="208" y="202" class="st" text-anchor="middle" dominant-baseline="central">/superharness:go 唯一入口</text>
+  </g>
+  <g>
+    <rect x="88" y="284" width="240" height="52" rx="8" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.5"/>
+    <text x="208" y="304" class="nd" text-anchor="middle">brainstorm</text>
+    <text x="208" y="322" class="cd" text-anchor="middle">需求澄清 · 设计批准 · 固化契约</text>
+  </g>
+  <g>
+    <rect x="88" y="396" width="240" height="52" rx="8" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.5"/>
+    <text x="208" y="416" class="nd" text-anchor="middle">writing-plans</text>
+    <text x="208" y="434" class="cd" text-anchor="middle">实现计划</text>
+  </g>
+  <g>
+    <rect x="88" y="508" width="240" height="64" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.5"/>
+    <text x="208" y="525" class="nd" text-anchor="middle">subagent-driven-development</text>
+    <text x="208" y="542" class="cd" text-anchor="middle">派发实现 · 每任务 dual-verdict review</text>
+    <text x="208" y="557" class="cd" text-anchor="middle">收尾再整分支 broad review</text>
+  </g>
+  <g>
+    <rect x="88" y="632" width="240" height="52" rx="8" fill="#f6ffed" stroke="#b7eb8f" stroke-width="1.5"/>
+    <text x="208" y="652" class="nd" text-anchor="middle">finishing-a-development-branch</text>
+    <text x="208" y="670" class="cd" text-anchor="middle">收尾 · 合并 / PR</text>
+  </g>
+  <g>
+    <rect x="88" y="744" width="240" height="52" rx="8" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="208" y="764" class="ndm" text-anchor="middle">qa</text>
+    <text x="208" y="782" class="cdm" text-anchor="middle">验证（可选）</text>
+  </g>
+
+  <!-- 状态机 pills -->
+  <g>
+    <rect x="400" y="295" width="110" height="30" rx="15" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="455" y="310" class="pl" text-anchor="middle" dominant-baseline="central">brainstorm</text>
+  </g>
+  <g>
+    <rect x="400" y="407" width="110" height="30" rx="15" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="455" y="422" class="pl" text-anchor="middle" dominant-baseline="central">plan</text>
+  </g>
+  <g>
+    <rect x="400" y="525" width="110" height="30" rx="15" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="455" y="540" class="pl" text-anchor="middle" dominant-baseline="central">implement</text>
+  </g>
+  <g>
+    <rect x="400" y="643" width="110" height="30" rx="15" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="455" y="658" class="pl" text-anchor="middle" dominant-baseline="central">complete</text>
+  </g>
+  <g>
+    <rect x="400" y="755" width="110" height="30" rx="15" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="455" y="770" class="pl" text-anchor="middle" dominant-baseline="central">qa</text>
+  </g>
+  <text x="455" y="800" class="fn" text-anchor="middle">workflow.md 面包屑 · hooks 注入</text>
+
+  <!-- 平铺 skill 区 -->
+  <g>
+    <rect x="68" y="812" width="460" height="140" rx="8" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="84" y="838" class="sm">其余 skill 全部焊死在流水线上（共 16 个 · 平铺一层）</text>
+    <g>
+      <rect x="84" y="852" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="154" y="865" class="pl" text-anchor="middle" dominant-baseline="central">TDD</text>
+    </g>
+    <g>
+      <rect x="234" y="852" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="304" y="865" class="pl" text-anchor="middle" dominant-baseline="central">verification</text>
+    </g>
+    <g>
+      <rect x="384" y="852" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="454" y="865" class="pl" text-anchor="middle" dominant-baseline="central">sys-debugging</text>
+    </g>
+    <g>
+      <rect x="84" y="884" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="154" y="897" class="pl" text-anchor="middle" dominant-baseline="central">worktrees</text>
+    </g>
+    <g>
+      <rect x="234" y="884" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="304" y="897" class="pl" text-anchor="middle" dominant-baseline="central">executing-plans</text>
+    </g>
+    <g>
+      <rect x="384" y="884" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="454" y="897" class="pl" text-anchor="middle" dominant-baseline="central">fix</text>
+    </g>
+    <g>
+      <rect x="84" y="916" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="154" y="929" class="pl" text-anchor="middle" dominant-baseline="central">mindmap</text>
+    </g>
+    <g>
+      <rect x="234" y="916" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="304" y="929" class="pl" text-anchor="middle" dominant-baseline="central">spec-discover</text>
+    </g>
+    <g>
+      <rect x="384" y="916" width="140" height="26" rx="13" fill="#ffffff" stroke="#d9d9d9" stroke-width="1.25"/>
+      <text x="454" y="929" class="pl" text-anchor="middle" dominant-baseline="central">spec-update</text>
+    </g>
+  </g>
+
+  <!-- ========== 中间演进箭头 ========== -->
+  <text x="588" y="482" class="sub" text-anchor="middle" data-motion-for="5">2.0</text>
+  <path d="M 560 500 L 616 500" fill="none" stroke="#1d63ff" stroke-width="2" marker-end="url(#arrow-primary)" data-connection="true" data-motion-order="5"/>
+  <text x="588" y="524" class="sm" text-anchor="middle">核心做薄</text>
+  <text x="588" y="542" class="sm" text-anchor="middle">外围做活</text>
+
+  <!-- ========== 右面板：2.0 插件式架构 ========== -->
+  <rect x="628" y="110" width="1040" height="946" rx="8" fill="#fafafa" stroke="#f0f0f0" stroke-width="1"/>
+  <text x="652" y="142" class="sub">2.0 插件式架构（v2.0.0）</text>
+  <text x="652" y="164" class="sm">implement 是唯一核心 · 其余 toolkit 各有独立入口，按需取用</text>
+  <text x="1644" y="164" class="cd" text-anchor="end">虚线容器＝按需　·　灰字虚线＝规划中</text>
+
+  <!-- 簇容器 -->
+  <g>
+    <rect x="652" y="190" width="260" height="200" rx="8" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="668" y="216" class="tag">REQUIREMENTS · 需求</text>
+  </g>
+  <g>
+    <rect x="652" y="682" width="260" height="182" rx="8" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="668" y="708" class="tag">PRODUCTIVITY · 效率</text>
+  </g>
+  <g>
+    <rect x="1384" y="190" width="260" height="294" rx="8" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="1400" y="216" class="tag">QUALITY · 质量</text>
+  </g>
+  <g>
+    <rect x="1384" y="524" width="260" height="144" rx="8" fill="none" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="1400" y="550" class="tag">DELIVERY · 交付</text>
+  </g>
+    <g>
+    <rect x="652" y="928" width="992" height="104" rx="8" fill="#ffffff" stroke="#e2e5e9" stroke-width="1.25"/>
+    <text x="668" y="954" class="tag">CORE · CLI 与平台底座（会话 · 更新 · 分发的公共地基）</text>
+  </g>
+
+  <!-- 簇 → 核心 连线 -->
+  <path d="M 912 300 L 974 300" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="6"/>
+  <path d="M 912 760 L 944 760 L 944 690 L 974 690" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="7"/>
+  <path d="M 1384 330 L 1322 330" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="8"/>
+  <path d="M 1384 596 L 1322 596" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-connection="true" data-motion-order="9"/>
+
+  <!-- requirements 簇成员 -->
+  <g>
+    <rect x="668" y="230" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="782" y="246" class="cn" text-anchor="middle">batch-grill-me</text>
+    <text x="782" y="261" class="cd" text-anchor="middle">批量拷问访谈</text>
+  </g>
+  <g>
+    <rect x="668" y="280" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="782" y="296" class="cn" text-anchor="middle">grill-me</text>
+    <text x="782" y="311" class="cd" text-anchor="middle">逐题深挖访谈</text>
+  </g>
+        <g>
+    <rect x="668" y="330" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="782" y="346" class="cn" text-anchor="middle">to-prd</text>
+    <text x="782" y="361" class="cd" text-anchor="middle">固化任务契约</text>
+  </g>
+    
+  <!-- productivity 簇成员 -->
+  <g>
+    <rect x="668" y="722" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="782" y="738" class="cn" text-anchor="middle">learn</text>
+    <text x="782" y="753" class="cd" text-anchor="middle">hook 捕获信号 · 沉淀项目经验</text>
+  </g>
+  <g>
+    <rect x="668" y="772" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="782" y="788" class="cn" text-anchor="middle">mindmap</text>
+    <text x="782" y="803" class="cd" text-anchor="middle">实时可视化服务</text>
+  </g>
+  <g>
+    <rect x="668" y="822" width="228" height="28" rx="6" fill="#f5f5f5" stroke="#e2e5e9" stroke-width="1"/>
+    <text x="782" y="836" class="fn" text-anchor="middle" dominant-baseline="central">↳ .superharness/spec/learnings</text>
+  </g>
+
+  <!-- implement 核心 hub -->
+  <g>
+    <rect x="978" y="270" width="340" height="440" rx="10" fill="#ffffff" stroke="#d9d9d9" stroke-width="2"/>
+    <text x="994" y="298" class="hb">implement · 唯一核心</text>
+    <text x="994" y="318" class="cd">workflow v2 · 核心链自身减重</text>
+    <g>
+      <rect x="1038" y="332" width="220" height="44" rx="22" fill="#ffffff" stroke="#1d63ff" stroke-width="1.5"/>
+      <text x="1148" y="354" class="st" text-anchor="middle" dominant-baseline="central">go · 端到端入口</text>
+    </g>
+    <g>
+      <rect x="994" y="392" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1068" y="408" class="hn" text-anchor="middle">writing-plans</text>
+      <text x="1068" y="424" class="hd" text-anchor="middle">计划 · 复用访谈产物</text>
+    </g>
+    <g>
+      <rect x="1154" y="392" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1228" y="408" class="hn" text-anchor="middle">subagent-driven-dev</text>
+      <text x="1228" y="424" class="hd" text-anchor="middle">派发实现</text>
+    </g>
+    <g>
+      <rect x="994" y="448" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1068" y="464" class="hn" text-anchor="middle">executing-plans</text>
+      <text x="1068" y="480" class="hd" text-anchor="middle">当前线程执行</text>
+    </g>
+    <g>
+      <rect x="1154" y="448" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1228" y="464" class="hn" text-anchor="middle">test-driven-dev</text>
+      <text x="1228" y="480" class="hd" text-anchor="middle">纵向红绿切片</text>
+    </g>
+    <g>
+      <rect x="994" y="504" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1068" y="520" class="hn" text-anchor="middle">sys-debugging</text>
+      <text x="1068" y="536" class="hd" text-anchor="middle">先归因后修</text>
+    </g>
+    <g>
+      <rect x="1154" y="504" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1228" y="520" class="hn" text-anchor="middle">verification</text>
+      <text x="1228" y="536" class="hd" text-anchor="middle">完成前验证</text>
+    </g>
+    <g>
+      <rect x="1074" y="560" width="148" height="44" rx="8" fill="#e8f3ff" stroke="#6ea5ff" stroke-width="1.25"/>
+      <text x="1148" y="576" class="hn" text-anchor="middle">worktrees</text>
+      <text x="1148" y="592" class="hd" text-anchor="middle">隔离工作区</text>
+    </g>
+    <g>
+      <rect x="994" y="620" width="308" height="76" rx="6" fill="#f5f5f5" stroke="#e2e5e9" stroke-width="1"/>
+      <text x="1006" y="638" class="hn">workflow v2 三处减重</text>
+      <text x="1006" y="655" class="hd">· 每任务 review + 整分支复审 → 一次终审</text>
+      <text x="1006" y="670" class="hd">· 面包屑进度文件 → task.json 原子进度</text>
+      <text x="1006" y="685" class="hd">· 大而全测试 → 纵向 red-green 切片</text>
+    </g>
+  </g>
+
+  <!-- quality 簇成员 -->
+  <g>
+    <rect x="1400" y="230" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1514" y="246" class="cn" text-anchor="middle">adversarial-review</text>
+    <text x="1514" y="261" class="cd" text-anchor="middle">PRD / Plan 多模型对抗审查</text>
+  </g>
+  <g>
+    <rect x="1400" y="280" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1514" y="296" class="cn" text-anchor="middle">qa</text>
+    <text x="1514" y="311" class="cd" text-anchor="middle">统一验证入口</text>
+  </g>
+  <g>
+    <rect x="1400" y="330" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1514" y="346" class="cn" text-anchor="middle">fix</text>
+    <text x="1514" y="361" class="cd" text-anchor="middle">修复 QA 问题 · 自动复验</text>
+  </g>
+  <g>
+    <rect x="1400" y="380" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1514" y="396" class="cn" text-anchor="middle">e2e-gen</text>
+    <text x="1514" y="411" class="cd" text-anchor="middle">用户确认后生成 E2E 用例</text>
+  </g>
+  <g>
+    <rect x="1400" y="430" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1514" y="446" class="cn" text-anchor="middle">e2e-verify</text>
+    <text x="1514" y="461" class="cd" text-anchor="middle">执行 E2E 验证</text>
+  </g>
+
+  <!-- delivery 簇成员 -->
+  <g>
+    <rect x="1400" y="564" width="228" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1514" y="580" class="cn" text-anchor="middle">finishing-a-development-branch</text>
+    <text x="1514" y="595" class="cd" text-anchor="middle">分支收尾决策</text>
+  </g>
+  <g>
+    <rect x="1400" y="614" width="109" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1454" y="630" class="cn" text-anchor="middle">to-tester</text>
+    <text x="1454" y="645" class="cd" text-anchor="middle">测试影响交接</text>
+  </g>
+  <g>
+    <rect x="1519" y="614" width="109" height="40" rx="8" fill="#f0f7ff" stroke="#a3c9ff" stroke-width="1.25"/>
+    <text x="1573" y="630" class="cn" text-anchor="middle">to-coder</text>
+    <text x="1573" y="645" class="cd" text-anchor="middle">开发效率报告</text>
+  </g>
+
+  <!-- domain 簇成员（规划中） -->
+      
+  <!-- core 底座成员 -->
+  <g>
+    <rect x="668" y="966" width="220" height="52" rx="8" fill="#fafafa" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="778" y="986" class="cn" text-anchor="middle">using-superharness</text>
+    <text x="778" y="1003" class="cd" text-anchor="middle">会话注入 · 结构化提问</text>
+  </g>
+  <g>
+    <rect x="906" y="966" width="220" height="52" rx="8" fill="#fafafa" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="1016" y="986" class="cn" text-anchor="middle">setup-superharness</text>
+    <text x="1016" y="1003" class="cd" text-anchor="middle">扫描项目 → 沉淀规范</text>
+  </g>
+  <g>
+    <rect x="1144" y="966" width="220" height="52" rx="8" fill="#fafafa" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="1254" y="986" class="cn" text-anchor="middle">superharness update</text>
+    <text x="1254" y="1003" class="cd" text-anchor="middle">CLI 自升级 · 保留本地 link</text>
+  </g>
+  <g>
+    <rect x="1382" y="966" width="220" height="52" rx="8" fill="#fafafa" stroke="#d9d9d9" stroke-width="1.25"/>
+    <text x="1492" y="986" class="cn" text-anchor="middle">platform adapters</text>
+    <text x="1492" y="1003" class="cd" text-anchor="middle">多平台分发 · 原生格式</text>
+  </g>
+
+  <!-- 图例 -->
+  <g>
+    <path d="M 48 1002 L 92 1002" fill="none" stroke="#1d63ff" stroke-width="1.5" marker-end="url(#arrow-primary)" data-motion="exclude"/>
+    <text x="100" y="1002" class="al" dominant-baseline="central">主流程（1.0 固定必经 / 演进方向）</text>
+    <path d="M 340 1002 L 384 1002" fill="none" stroke="#9498a0" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-optional)" data-motion="exclude"/>
+    <text x="392" y="1002" class="al" dominant-baseline="central">按需 / 可选 / 状态转移</text>
+  </g>
+</svg>

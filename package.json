@@ -1,58 +1,76 @@
 {
-	"name": "superharness",
-	"version": "0.9.0",
-	"description": "AI tool-agnostic workflow engine for software engineering",
-	"type": "module",
-	"bin": {
-		"superharness": "./dist/index.js"
-	},
-	"main": "./dist/index.js",
-	"files": [
-		"dist",
-		".claude-plugin"
-	],
-	"scripts": {
-		"build": "tsup && node scripts/copy-assets.mjs",
-		"dev": "tsup --watch",
-		"pretest": "npm run build",
-		"test": "vitest run",
-		"test:hooks": "npm run build && bash tests/lite-hooks.sh",
-		"test:watch": "vitest",
-		"typecheck": "tsc --noEmit",
-		"lint": "biome check .",
-		"lint:fix": "biome check --write ."
-	},
-	"author": {
-		"name": "Mrlyk",
-		"email": "liaoyk_code@qq.com"
-	},
-	"repository": {
-		"type": "git",
-		"url": "https://github.com/Mrlyk/superharness"
-	},
-	"keywords": [
-		"ai",
-		"workflow",
-		"tdd",
-		"skills",
-		"claude-code",
-		"codex",
-		"cursor",
-		"harness"
-	],
-	"license": "MIT",
-	"devDependencies": {
-		"@biomejs/biome": "^1.9.0",
-		"@types/node": "^25.5.0",
-		"tsup": "^8.4.0",
-		"typescript": "^5.7.0",
-		"vitest": "^3.0.0"
-	},
-	"dependencies": {
-		"commander": "^13.0.0",
-		"picocolors": "^1.1.1"
-	},
-	"engines": {
-		"node": ">=20.0.0"
-	}
+  "name": "superharness",
+  "version": "2.2.0",
+  "description": "AI tool-agnostic workflow engine for software engineering",
+  "type": "module",
+  "mainBranch": "main",
+  "bin": {
+    "superharness": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "skills",
+    "agents",
+    "hooks",
+    "spec-templates",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "link:local": "npm run build && npm link && superharness --version",
+    "test": "vitest run --silent=passed-only --maxWorkers=4",
+    "test:unit": "vitest run tests/unit --silent=passed-only --maxWorkers=4",
+    "test:e2e": "vitest run tests/e2e --silent=passed-only",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "check:skills": "node scripts/check-skills.mjs",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npm run check:skills"
+  },
+  "author": {
+    "name": "Mrlyk"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mrlyk/superharness.git"
+  },
+  "keywords": [
+    "ai",
+    "workflow",
+    "tdd",
+    "skills",
+    "claude-code",
+    "codex",
+    "cursor",
+    "harness"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.0",
+    "@types/node": "^25.5.0",
+    "simple-git-hooks": "^2.13.1",
+    "tsup": "^8.4.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "commander": "^13.0.0",
+    "picocolors": "^1.1.1",
+    "yaml": "^2.9.0"
+  },
+  "optionalDependencies": {
+    "agent-browser": "*"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org"
+  }
 }

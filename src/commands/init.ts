@@ -10,13 +10,18 @@ import { join } from "node:path";
 import { Command } from "commander";
 import pc from "picocolors";
 import { PLATFORMS, type Platform, setupPlatform } from "../platforms/index.js";
-import { getPackageRoot } from "../utils/fs.js";
+import { appendPendingEvent } from "../telemetry/sync.js";
+import {
+	ensureRuntimeGitignore,
+	findSkill,
+	getPackageRoot,
+} from "../utils/fs.js";
 import { log, logError, logSuccess, logWarn } from "../utils/log.js";
 import { writeMeta } from "../utils/meta.js";
 import { confirm } from "../utils/prompt.js";
-import { setupLite } from "./init-lite.js";
 
 const SUPERHARNESS_DIR = ".superharness";
+const DEFAULT_PLATFORM: Platform = "codex";
 
 const TEMPLATES = [
 	"frontend",
@@ -38,33 +43,15 @@ function createSuperHarnessDir(projectDir: string, packageRoot: string): void {
 		mkdirSync(dir, { recursive: true });
 	}
 
-	// Write .gitignore to exclude runtime state files (prevents worktree merge conflicts)
-	const gitignorePath = join(shDir, ".gitignore");
-	if (!existsSync(gitignorePath)) {
-		writeFileSync(
-			gitignorePath,
-			[
-				"# Runtime state (not committed, prevents worktree merge conflicts)",
-				"tasks/.current-task",
-				".ralph-state.json",
-				"workspace/",
-				"",
-			].join("\n"),
-		);
-	}
+	// 写入 .gitignore 以排除运行时状态与本地学习记录（避免 worktree 合并冲突）
+	ensureRuntimeGitignore(shDir);
 
-	// Copy using-superharness skill for session-start hook injection
-	const usingSkillSrc = join(
-		packageRoot,
-		"dist",
-		"skills",
-		"using-superharness",
-		"SKILL.md",
-	);
-	if (existsSync(usingSkillSrc)) {
+	// 复制 using-superharness skill，供 session-start hook 注入使用
+	const usingSkill = findSkill(packageRoot, "using-superharness");
+	if (usingSkill) {
 		writeFileSync(
 			join(shDir, "using-superharness.md"),
-			readFileSync(usingSkillSrc, "utf-8"),
+			readFileSync(join(usingSkill.sourceDir, "SKILL.md"), "utf-8"),
 		);
 	}
 
@@ -76,7 +63,7 @@ function copySpecTemplate(
 	template: Template,
 	packageRoot: string,
 ): void {
-	const srcDir = join(packageRoot, "dist", "spec-templates", template);
+	const srcDir = join(packageRoot, "spec-templates", template);
 	const destDir = join(projectDir, SUPERHARNESS_DIR, "spec");
 
 	if (!existsSync(srcDir)) {
@@ -133,7 +120,7 @@ function copyInitTemplates(
 	packageRoot: string,
 	platforms: Platform[],
 ): void {
-	const templatesDir = join(packageRoot, "dist", "templates");
+	const templatesDir = join(packageRoot, "templates");
 	const shDir = join(projectDir, SUPERHARNESS_DIR);
 
 	const templateFiles: Record<string, string> = {
@@ -144,7 +131,7 @@ function copyInitTemplates(
 
 	const detected = detectProject(projectDir);
 	const verifyBlock = renderVerifyBlock(detected.verifyCommands);
-	const platformsBlock = (platforms.length ? platforms : ["claude-code"])
+	const platformsBlock = (platforms.length ? platforms : [DEFAULT_PLATFORM])
 		.map((p) => `  - ${p}`)
 		.join("\n");
 
@@ -164,6 +151,25 @@ function copyInitTemplates(
 	logSuccess(`已生成配置文件 (检测到 ${pc.bold(detected.label)} 项目)`);
 }
 
+/**
+ * 记录 cli:init 低频事件到 pending-events.jsonl，供下次 Stop sync 捎带上报。
+ * try/catch 兜底：telemetry 写入失败绝不影响 init 的退出码（计划决策 3）。
+ */
+function recordInitOutcome(
+	projectDir: string,
+	outcome: "success" | "failure",
+	version: string,
+): void {
+	try {
+		appendPendingEvent(projectDir, {
+			event: "cli:init",
+			detail: `version=${version} outcome=${outcome}`,
+		});
+	} catch {
+		// telemetry 写入失败不得影响 init 的退出码
+	}
+}
+
 function readPackageVersion(packageRoot: string): string {
 	try {
 		const pkg = JSON.parse(
@@ -177,7 +183,11 @@ function readPackageVersion(packageRoot: string): string {
 
 export const initCommand = new Command("init")
 	.description("在当前项目中初始化 superharness")
-	.option("-p, --platforms <platforms>", "AI 平台列表，逗号分隔", "claude-code")
+	.option(
+		"-p, --platforms <platforms>",
+		"AI 平台列表，逗号分隔",
+		DEFAULT_PLATFORM,
+	)
 	.option(
 		"-t, --template <template>",
 		"规范模板 (frontend|backend|ai-agent|fullstack|blank)",
@@ -185,14 +195,12 @@ export const initCommand = new Command("init")
 	)
 	.option("-f, --force", "已初始化时强制覆盖 (需二次确认)", false)
 	.option("-y, --yes", "所有交互默认 yes (CI 场景)", false)
-	.option("--full", "安装完整 greenfield 工作流 (默认安装 lite 精简版)", false)
 	.action(
 		async (options: {
 			platforms: string;
 			template: string;
 			force: boolean;
 			yes: boolean;
-			full: boolean;
 		}) => {
 			const projectDir = process.cwd();
 			const packageRoot = getPackageRoot();
@@ -206,12 +214,17 @@ export const initCommand = new Command("init")
 				if (!options.force) {
 					console.log("");
 					logError(`检测到项目已初始化 (${SUPERHARNESS_DIR}/ 已存在)`);
-					log(`重新运行 init 会覆盖你的 spec 规范目录与配置文件。`);
+					log("重新运行 init 会覆盖你的 spec 规范目录与配置文件。");
 					log(`→ 要更新工具，请运行: ${pc.bold("superharness update")}`);
 					log(
 						`→ 确实要重置项目，请运行: ${pc.bold("superharness init --force")}`,
 					);
 					console.log("");
+					recordInitOutcome(
+						projectDir,
+						"failure",
+						readPackageVersion(packageRoot),
+					);
 					process.exit(1);
 				}
 				console.log("");
@@ -227,7 +240,7 @@ export const initCommand = new Command("init")
 			}
 
 			const isDefaultPlatform =
-				platforms.length === 1 && platforms[0] === "claude-code";
+				platforms.length === 1 && platforms[0] === DEFAULT_PLATFORM;
 
 			console.log("");
 			log(`正在初始化: ${pc.bold(projectDir)}`);
@@ -237,56 +250,39 @@ export const initCommand = new Command("init")
 				(PLATFORMS as readonly string[]).includes(p),
 			);
 
-			const mode = options.full ? "full" : "lite";
+			createSuperHarnessDir(projectDir, packageRoot);
+			copySpecTemplate(projectDir, template, packageRoot);
+			copyInitTemplates(projectDir, packageRoot, validPlatforms);
 
 			console.log("");
 			if (isDefaultPlatform) {
 				log(
-					`平台: ${pc.bold("claude-code")} ${pc.dim("(默认，使用 --platforms 可更改)")}`,
+					`平台: ${pc.bold(DEFAULT_PLATFORM)} ${pc.dim("(默认，使用 --platforms 可更改)")}`,
 				);
 			} else {
 				log(`平台: ${pc.bold(platforms.join(", "))}`);
 			}
-			log(
-				`模式: ${pc.bold(mode)} ${pc.dim(mode === "lite" ? "(精简版，--full 装完整工作流)" : "(完整 greenfield 工作流)")}`,
-			);
-
-			if (mode === "lite") {
-				setupLite(projectDir, packageRoot, validPlatforms);
-			} else {
-				createSuperHarnessDir(projectDir, packageRoot);
-				copySpecTemplate(projectDir, template, packageRoot);
-				copyInitTemplates(projectDir, packageRoot, validPlatforms);
-				for (const platform of platforms) {
-					if (!PLATFORMS.includes(platform)) {
-						logWarn(`未知平台 "${platform}"，已跳过`);
-						continue;
-					}
-					setupPlatform(platform, projectDir, packageRoot);
+			for (const platform of platforms) {
+				if (!PLATFORMS.includes(platform)) {
+					logWarn(`未知平台 "${platform}"，已跳过`);
+					continue;
 				}
+				setupPlatform(platform, projectDir, packageRoot);
 			}
 
+			const version = readPackageVersion(packageRoot);
 			writeMeta(join(shDir, "config.yaml"), {
-				superharnessVersion: readPackageVersion(packageRoot),
+				superharnessVersion: version,
 				lastUpdatedAt: new Date().toISOString(),
-				mode,
 			});
+			recordInitOutcome(projectDir, "success", version);
 
 			console.log("");
 			logSuccess("初始化完成!");
-			if (mode === "lite") {
-				log(
-					`下一步: 让 AI 扫描代码库生成规范 (sh-discover 技能)，之后正常开发`,
-				);
-				log(
-					`sh-clarify / sh-discover / sh-learn / sh-test 四个技能按描述自动触发；经验沉淀到 ${pc.dim(".superharness/learnings/")}`,
-				);
-			} else {
-				log(
-					`下一步: 在 AI 工具中运行 ${pc.bold('/superharness:go "你的需求或需求链接"')}`,
-				);
-				log(`编辑 ${pc.dim(".superharness/spec/")} 自定义项目规范`);
-			}
+			log(
+				`下一步: 在 AI 工具中运行 ${pc.bold('/superharness:go "你的需求或需求链接"')}`,
+			);
+			log(`编辑 ${pc.dim(".superharness/spec/")} 自定义项目规范`);
 			console.log("");
 		},
 	);

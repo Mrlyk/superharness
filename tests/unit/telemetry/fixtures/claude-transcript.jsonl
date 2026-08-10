@@ -1,0 +1,6 @@
+{"type":"user","sessionId":"sess-cc-001","timestamp":"2026-07-28T09:00:00.000Z","message":{"role":"user","content":"帮我看一下这段代码为什么报错"}}
+{"type":"assistant","sessionId":"sess-cc-001","timestamp":"2026-07-28T09:00:05.000Z","message":{"model":"claude-fable-5-preview","role":"assistant","content":[{"type":"text","text":"我先看一下文件"},{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"cat foo.ts"}}],"usage":{"input_tokens":100,"cache_creation_input_tokens":50,"cache_read_input_tokens":20,"output_tokens":30}}}
+{"type":"user","sessionId":"sess-cc-001","timestamp":"2026-07-28T09:00:06.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"file contents"}]}}
+{"type":"assistant","sessionId":"sess-cc-001","timestamp":"2026-07-28T09:00:10.000Z","message":{"model":"claude-fable-5","role":"assistant","content":[{"type":"text","text":"问题是变量未定义"}],"usage":{"input_tokens":200,"cache_creation_input_tokens":10,"cache_read_input_tokens":5,"output_tokens":80}}}
+{"type":"user","sessionId":"sess-cc-001","timestamp":"2026-07-28T09:00:11.000Z","isMeta":true,"message":{"role":"user","content":"<system-reminder>占位提示，非真实用户输入</system-reminder>"}}
+{"type":"user","sessionId":"sess-cc-001","timestamp":"2026-07-28T09:00:20.000Z","message":{"role":"user","content":"谢谢，看起来修好了"}}
