@@ -172,13 +172,11 @@ export function runHook(
 		});
 		sessionId = getSessionId(input);
 		claimedSession = claimSessionInjection(sessionId);
-		const additionalContext = joinSections([
-			composeAdditionalContext(
-				projectDir,
-				claimedSession,
-				promptRef ?? undefined,
-			),
-		]);
+		const additionalContext = composeAdditionalContext(
+			projectDir,
+			claimedSession,
+			promptRef ?? undefined,
+		);
 		if (!additionalContext) {
 			rollbackIfClaimed(claimedSession, sessionId);
 			return;

@@ -1,0 +1,9 @@
+{
+	"repository": "https://github.com/microsoft/playwright-cli",
+	"revision": "397ee39c83a651e1314cfb010b94e8a3aac11261",
+	"tag": "v0.1.19",
+	"source": "skills/playwright-cli",
+	"entrySha256": "1a609c93bff3eea9ab99fed93c0334c851fdc39fb6ac5335551bfb87c171d57c",
+	"license": "Apache-2.0",
+	"adaptations": ["Superharness metadata and pinned installation entry"]
+}

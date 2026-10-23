@@ -1,22 +1,56 @@
 import {
 	existsSync,
+	fstatSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
+	writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { withTaskLock } from "../../../src/utils/task-lock.js";
 
 const directories: string[] = [];
 
+vi.mock("node:fs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("node:fs")>();
+	return { ...actual, writeSync: vi.fn(actual.writeSync) };
+});
+
 afterEach(() => {
+	vi.mocked(writeSync).mockClear();
 	for (const directory of directories.splice(0)) {
 		rmSync(directory, { recursive: true, force: true });
 	}
 });
+
+it.each([false, true])(
+	"cleans a failed owner write without deleting a replacement, replaced=%s",
+	(replaced) => {
+		const directory = mkdtempSync(join(tmpdir(), "sh-task-lock-"));
+		directories.push(directory);
+		const taskPath = join(directory, "task.json");
+		const lockPath = `${taskPath}.lock`;
+		let descriptor = -1;
+		vi.mocked(writeSync).mockImplementationOnce((fd) => {
+			descriptor = fd;
+			if (replaced) {
+				rmSync(lockPath);
+				writeFileSync(lockPath, "replacement");
+			}
+			throw new Error("owner write failed");
+		});
+
+		expect(() => withTaskLock(taskPath, () => "unexpected")).toThrow(
+			"owner write failed",
+		);
+		expect(() => fstatSync(descriptor)).toThrow("EBADF");
+		expect(existsSync(lockPath)).toBe(replaced);
+		if (replaced) expect(readFileSync(lockPath, "utf-8")).toBe("replacement");
+	},
+);
 
 it("preserves a stale lock for explicit recovery", () => {
 	const directory = mkdtempSync(join(tmpdir(), "sh-task-lock-"));

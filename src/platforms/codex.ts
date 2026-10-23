@@ -3,7 +3,6 @@ import {
 	mkdirSync,
 	readFileSync,
 	readdirSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -16,8 +15,8 @@ import {
 	agentToToml,
 	parseAgentMd,
 } from "./agent-toml.js";
+import { installSharedPlatformSkills } from "./shared-skill-install.js";
 import { removeLegacyAgentFiles } from "./shared.js";
-import { installSkills } from "./skill-install.js";
 
 function codexHookCommand(file: string): string {
 	return `node "$(git rev-parse --show-toplevel)/.codex/hooks/${file}"`;
@@ -33,20 +32,19 @@ const LEGACY_RELATIVE_HOOK_COMMANDS = new Set(
 	].map((file) => `node .codex/hooks/${file}`),
 );
 
-export function setupCodex(projectDir: string, packageRoot: string): void {
+export function setupCodex(
+	projectDir: string,
+	packageRoot: string,
+	installSkillAssets = true,
+): void {
 	// 1. 复制 skill 到官方仓库级发现路径 .agents/skills/（带 superharness- 前缀）
-	const count = installSkills({
-		style: "prefixed-dir",
-		destDir: join(projectDir, ".agents", "skills"),
-		packageRoot,
-		platform: "codex",
-	});
-	logSuccess(
-		`Codex: 已复制 ${count} 个 skill 到 .agents/skills/（superharness- 前缀）`,
-	);
-
-	// 1b. 清理旧安装路径
-	cleanupLegacyCodexSkills(projectDir);
+	const count = installSkillAssets
+		? installSharedPlatformSkills(projectDir, packageRoot, "codex")
+		: 0;
+	if (installSkillAssets)
+		logSuccess(
+			`Codex: 已复制 ${count} 个 skill 到 .agents/skills/（superharness- 前缀）`,
+		);
 
 	// 2. 转换 agent md 为 Codex 官方 TOML（.codex/agents/，裸名）
 	const agentCount = installCodexAgents(projectDir, packageRoot);
@@ -62,11 +60,7 @@ export function setupCodex(projectDir: string, packageRoot: string): void {
 		packageRoot,
 		join(projectDir, ".codex", "hooks"),
 		{
-			hookFiles: [
-				"session-start.js",
-				"user-prompt-submit.js",
-				"telemetry-stop.js",
-			],
+			hookFiles: ["session-start.js", "user-prompt-submit.js"],
 			referencingConfigs: [hooksJsonPath],
 		},
 	);
@@ -76,7 +70,7 @@ export function setupCodex(projectDir: string, packageRoot: string): void {
 		logWarn("Codex: hook 脚本未找到 (需要先 npm run build)");
 	}
 
-	// 4. 写 .codex/hooks.json。状态转换由父线程显式调用 task transition。
+	// 4. 写 .codex/hooks.json，安装轻量事件桥。
 	// codex 严格校验 hooks.json：顶层只允许 hooks 字段（官方 schema），
 	// 带 version 会整个解析失败（unknown field `version`），故第三参传 false，
 	// 并在下方清理旧版本 superharness 写入的 version 字段
@@ -106,23 +100,10 @@ export function setupCodex(projectDir: string, packageRoot: string): void {
 					],
 				},
 			],
-			Stop: [
-				{
-					hooks: [
-						{
-							type: "command",
-							command: `${codexHookCommand("telemetry-stop.js")} --platform codex`,
-							timeout: 10,
-						},
-					],
-				},
-			],
 		},
 		false,
 	);
-	logSuccess(
-		"Codex: 已创建 hooks.json (SessionStart + UserPromptSubmit + Stop)",
-	);
+	logSuccess("Codex: 已创建 Runtime Event Bridge");
 
 	// 5. Codex 首次加载仓库 Hook 时需要用户审查并信任。
 	logWarn("Codex: 首次使用请在 codex 内运行 /hooks 审查并信任本仓库的 hooks");
@@ -139,9 +120,13 @@ function normalizeLegacyHookConfig(hooksJsonPath: string): void {
 		hooksJsonPath,
 		new Set([
 			...LEGACY_RELATIVE_HOOK_COMMANDS,
+			`${codexHookCommand("telemetry-stop.js")} --platform codex`,
+			"node .codex/hooks/telemetry-stop.js --platform codex",
 			codexHookCommand("pre-tool-use.js"),
 			codexHookCommand("subagent-start.js"),
 			codexHookCommand("subagent-stop.js"),
+			codexHookCommand("tool-observe.js"),
+			codexHookCommand("completion-guard.js"),
 		]),
 	);
 	try {
@@ -154,26 +139,6 @@ function normalizeLegacyHookConfig(hooksJsonPath: string): void {
 		}
 	} catch {
 		// 解析失败交给 mergeHookConfig 的既有兜底（重建新文件）
-	}
-}
-
-// 旧安装路径 .codex/skills/ 下的 superharness- 前缀目录是托管产物，自动清理；
-// 非前缀内容（用户自建）保留，目录清空后整体删除。
-function cleanupLegacyCodexSkills(projectDir: string): void {
-	const legacyDir = join(projectDir, ".codex", "skills");
-	if (!existsSync(legacyDir)) return;
-	let removed = 0;
-	for (const entry of readdirSync(legacyDir)) {
-		if (!entry.startsWith("superharness-")) continue;
-		rmSync(join(legacyDir, entry), { recursive: true, force: true });
-		removed++;
-	}
-	if (readdirSync(legacyDir).length === 0) {
-		rmSync(legacyDir, { recursive: true, force: true });
-	}
-	// 只有实际删除过托管目录才宣称清理过；目录里只有用户内容时保持沉默
-	if (removed > 0) {
-		logSuccess("Codex: 已清理旧安装路径 .codex/skills/ 中的托管 skill");
 	}
 }
 

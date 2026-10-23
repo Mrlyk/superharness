@@ -1,5 +1,5 @@
 // 把 claude 命名空间形式的 skill 交叉引用改写为前缀形式：
-// "/superharness:go" 与 "superharness:go" 都变成 "superharness-go"
+// "/superharness:learn" 与 "superharness:learn" 都变成 "superharness-learn"
 // （斜杠一并去掉——非 claude 平台没有 /superharness:xxx 调用形式）
 //
 // 这条正则与安装期（src/platforms/skill-install.ts）改写 skill 包本身内容的

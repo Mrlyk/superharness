@@ -1,0 +1,9 @@
+[
+	["需求澄清", ["batch-grill-me"]],
+	["知识库", ["learn"]],
+	["实现规划", ["writing-plans", "implement"]],
+	["TDD", ["test-driven-development"]],
+	["代码审查", ["implementation-review", "adversarial-review"]],
+	["E2E 测试", ["e2e-execute"]],
+	["技术绘图", ["draw-tech-svg"]]
+]

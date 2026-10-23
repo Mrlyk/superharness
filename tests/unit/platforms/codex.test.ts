@@ -38,39 +38,18 @@ afterEach(() => {
 });
 
 describe("setupCodex", () => {
-	it("installs flattened lightweight TDD and subagent contracts", () => {
-		const projectDir = makeTempDir();
-		setupCodex(projectDir, getPackageRoot());
-		const skillsDir = join(projectDir, ".agents", "skills");
-		const tdd = readFileSync(
-			join(skillsDir, "superharness-test-driven-development", "SKILL.md"),
-			"utf-8",
-		);
-		const sdd = readFileSync(
-			join(skillsDir, "superharness-subagent-driven-development", "SKILL.md"),
-			"utf-8",
-		);
-
-		expectLightweightSkillContract(tdd);
-		expect(sdd).toContain(
-			"Execute an approved Full plan by dispatching implement subagents in one shared task worktree.",
-		);
-		expect(sdd).toContain("superharness task item {task-id} {n} start");
-		expect(sdd).toContain(
-			"Dispatch ready tasks in parallel in a single message",
-		);
-		expect(sdd).toContain(
-			"dispatch the Spec axis and the Standards axis `check` agents",
-		);
-		expect(sdd).not.toContain("review-package");
-	});
-
 	it("installs prefixed skills into .agents/skills", () => {
 		const projectDir = makeTempDir();
 		setupCodex(projectDir, makePackageRoot());
 		expect(
 			existsSync(
-				join(projectDir, ".agents", "skills", "superharness-go", "SKILL.md"),
+				join(
+					projectDir,
+					".agents",
+					"skills",
+					"superharness-fixture-skill",
+					"SKILL.md",
+				),
 			),
 		).toBe(true);
 		// 旧路径不再写入
@@ -111,24 +90,19 @@ describe("setupCodex", () => {
 		).toBe(false);
 	});
 
-	it("injects the stop telemetry hook with the codex platform argument", () => {
+	it("omits the removed reporting hook with the codex platform argument", () => {
 		const projectDir = makeTempDir();
 		setupCodex(projectDir, makePackageRoot());
 		const config = JSON.parse(
 			readFileSync(join(projectDir, ".codex", "hooks.json"), "utf-8"),
 		);
-		expect(config.hooks.Stop[0].hooks[0]).toEqual({
-			type: "command",
-			command:
-				'node "$(git rev-parse --show-toplevel)/.codex/hooks/telemetry-stop.js" --platform codex',
-			timeout: 10,
-		});
+		expect(config.hooks.Stop).toBeUndefined();
 		expect(
 			existsSync(join(projectDir, ".codex", "hooks", "telemetry-stop.js")),
-		).toBe(true);
+		).toBe(false);
 	});
 
-	it("does not duplicate the stop telemetry hook on repeated update", () => {
+	it("does not restore reporting hooks on repeated update", () => {
 		const projectDir = makeTempDir();
 		const packageRoot = makePackageRoot();
 		setupCodex(projectDir, packageRoot);
@@ -136,7 +110,7 @@ describe("setupCodex", () => {
 		const config = JSON.parse(
 			readFileSync(join(projectDir, ".codex", "hooks.json"), "utf-8"),
 		);
-		expect(config.hooks.Stop).toHaveLength(1);
+		expect(config.hooks.Stop).toBeUndefined();
 	});
 
 	it("strips legacy version field from a pre-existing hooks.json", () => {
@@ -249,13 +223,7 @@ describe("setupCodex", () => {
 		const projectDir = makeTempDir();
 		setupCodex(projectDir, getPackageRoot());
 		const agentsDir = join(projectDir, ".codex", "agents");
-		for (const name of [
-			"check",
-			"debug",
-			"implement",
-			"learn-summarizer",
-			"research",
-		]) {
+		for (const name of ["check", "learn-summarizer", "research"]) {
 			expect(existsSync(join(agentsDir, `${name}.toml`))).toBe(true);
 		}
 		expect(existsSync(join(agentsDir, "task-reviewer.toml"))).toBe(false);
@@ -263,31 +231,37 @@ describe("setupCodex", () => {
 		expect(toml).toContain('name = "check"');
 		expect(toml).toMatch(/^description = ".+"$/m);
 		expect(toml).toContain('developer_instructions = """');
-		expect(toml).toContain('model = "gpt-5.6-sol"');
-		expect(toml).toContain('model_reasoning_effort = "high"');
+		expect(toml).not.toMatch(/^model =/m);
+		expect(toml).not.toMatch(/^model_reasoning_effort =/m);
 		expect(toml).not.toMatch(/^sandbox_mode/m);
 		const summarizer = readFileSync(
 			join(agentsDir, "learn-summarizer.toml"),
 			"utf-8",
 		);
-		const implement = readFileSync(join(agentsDir, "implement.toml"), "utf-8");
-		expect(implement).toContain('model = "gpt-5.6-terra"');
-		expect(implement).toContain('model_reasoning_effort = "medium"');
-		expect(summarizer).toContain('model = "gpt-5.6-terra"');
-		expect(summarizer).toContain('model_reasoning_effort = "low"');
+		expect(summarizer).not.toMatch(/^model =/m);
+		expect(summarizer).not.toMatch(/^model_reasoning_effort =/m);
 		// platforms: qoder 声明的 agent 不进入 Codex 产物
 		expect(existsSync(join(agentsDir, "adversarial-reviewer.toml"))).toBe(
 			false,
 		);
 	});
 
-	it("removes legacy managed agent TOML files", () => {
+	it("removes managed-by: superharness\nlegacy agent TOML files", () => {
 		const projectDir = makeTempDir();
 		const agentsDir = join(projectDir, ".codex", "agents");
 		mkdirSync(agentsDir, { recursive: true });
-		writeFileSync(join(agentsDir, "spec-reviewer.toml"), 'name = "x"\n');
-		writeFileSync(join(agentsDir, "task-review-shard.toml"), 'name = "s"\n');
-		writeFileSync(join(agentsDir, "task-reviewer.toml"), 'name = "r"\n');
+		writeFileSync(
+			join(agentsDir, "spec-reviewer.toml"),
+			'# managed-by: superharness\nname = "x"\n',
+		);
+		writeFileSync(
+			join(agentsDir, "task-review-shard.toml"),
+			'# managed-by: superharness\nname = "s"\n',
+		);
+		writeFileSync(
+			join(agentsDir, "task-reviewer.toml"),
+			'# managed-by: superharness\nname = "r"\n',
+		);
 		writeFileSync(join(agentsDir, "user-own.toml"), 'name = "y"\n');
 
 		setupCodex(projectDir, makePackageRoot(true));
@@ -299,7 +273,7 @@ describe("setupCodex", () => {
 		expect(existsSync(join(agentsDir, "user-own.toml"))).toBe(true);
 	});
 
-	it("removes superharness-prefixed dirs from legacy .codex/skills and drops empty dir", () => {
+	it("preserves unregistered legacy skill directories", () => {
 		const projectDir = makeTempDir();
 		const legacyDir = join(projectDir, ".codex", "skills");
 		mkdirSync(join(legacyDir, "superharness-brainstorm"), { recursive: true });
@@ -311,7 +285,7 @@ describe("setupCodex", () => {
 		setupCodex(projectDir, makePackageRoot());
 
 		// 旧托管目录被清理，且目录空了整个删除
-		expect(existsSync(legacyDir)).toBe(false);
+		expect(existsSync(legacyDir)).toBe(true);
 	});
 
 	it("keeps non-prefixed content in legacy .codex/skills", () => {
@@ -323,7 +297,7 @@ describe("setupCodex", () => {
 
 		setupCodex(projectDir, makePackageRoot());
 
-		expect(existsSync(join(legacyDir, "superharness-brainstorm"))).toBe(false);
+		expect(existsSync(join(legacyDir, "superharness-brainstorm"))).toBe(true);
 		expect(
 			readFileSync(join(legacyDir, "user-skill", "SKILL.md"), "utf-8"),
 		).toBe("mine");

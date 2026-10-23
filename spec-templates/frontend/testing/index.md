@@ -11,7 +11,7 @@
 - Test pure transforms, validators, and reducers with focused unit tests.
 - Test domain model effects through the page store when behavior depends on
   `createStore`, `rootState`, or `rootDispatch`.
-- Mock the project request boundary, navigation/monitoring adapters, and shared
+- Mock the project request boundary, navigation/monitoring adapters, and Project
   feedback wrappers—not internal implementation details.
 - Test components through visible states and user interactions with the testing
   library already configured by the project.

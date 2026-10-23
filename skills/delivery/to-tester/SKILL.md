@@ -1,86 +1,33 @@
 ---
 name: to-tester
-description: Generate a tester-facing change impact handoff for a completed Superharness task or a standalone current Git change without task artifacts. Use when superharness:finishing-a-development-branch offers the tester handoff, when the user asks to "生成影响范围", "生成测试文档", "生成测试影响范围", or "测试交接文档", or when /superharness:to-tester is invoked.
-argument-hint: '[task-id]'
+description: Generate a tester-facing change-impact handoff from Task-backed
+  evidence or the current Git change. Use only after the user explicitly invokes
+  this skill.
+argument-hint: "[task-id]"
+disable-model-invocation: true
+activation:
+  policy: explicit-only
+  reason_codes:
+    - tester-handoff
+side_effects:
+  - filesystem-write
+task:
+  materialize: optional
+requires: []
 ---
 
 # To Tester
 
-Create or refresh a concise Chinese test handoff grounded in either durable task evidence or the current Git change.
+Create a concise Chinese test handoff grounded in either durable task evidence or the current Git change.
 
-## Resolve the Source
+## Process
 
-Select exactly one evidence mode in this order:
-
-1. Select **Standalone change** when the user explicitly refers to a small/current change or says no task exists.
-2. Select **Task-backed** when `/superharness:to-tester {task-id}` supplies a task or `superharness:finishing-a-development-branch` passes one.
-3. Select **Task-backed** when the current request explicitly refers to the task named in workflow context and its directory exists.
-4. Select **Standalone change** for every other manual invocation.
-
-Use workflow context as task evidence only when the current request explicitly refers to that task. Source resolution completes when the mode, repository root, target revision, and output path are unambiguous.
-
-### Task-backed
-
-Read `.superharness/tasks/{task-id}/task.json` and write `.superharness/tasks/{task-id}/to-tester.md`. Ask for the exact task-id when the request chooses Task-backed mode but does not identify one.
-
-### Standalone change
-
-Use the current Git repository without requiring `.superharness/tasks/` or task artifacts. Write to the user-specified path when provided; otherwise write `.superharness/to-tester.md` and create its parent directory when needed.
-
-## Collect Evidence
-
-### Task-backed Evidence
-
-Use this primary evidence priority: `task.json → verification.md → Git → QA → trace.jsonl`.
-
-Read the available task evidence:
-
-- `task.json` for identity, profile, lifecycle state, task item status, result, and commit; read `prd.md` and `contract.md` for intent and acceptance boundaries.
-- `plan.md` for planned module boundaries when present.
-- `verification.md` for the Verified Implementation HEAD and Base, exact command results, Original Final Review, Fix-Diff Reviews, Effective Final Review, QA Evidence, Unverified items, and Known Risks.
-- Git for the commits and actual diff described by the task evidence.
-- `trace.jsonl` plus the `QA Evidence` section for persisted QA facts; `evals/*` is only current-session local supplementary evidence.
-- `trace.jsonl` for lifecycle facts and user interventions.
-
-When `verification.md` exists, resolve the implementation revision from `Verified Implementation HEAD`; accept legacy `HEAD` only for historical evidence. Run `superharness task evidence {task-id} --json` and use the Verified Implementation HEAD only when it is valid. QA is usable only when its verification and trace records agree on run, revision, and verdict and that revision equals the verified implementation HEAD; mark every other persisted QA record stale. `evals/*` cannot establish a historical QA fact. Resolve an invalid chain by having the user select the revision the handoff should describe.
-
-### Shared Git Evidence
-
-Resolve the repository root and current revision first:
-
-```bash
-git rev-parse --show-toplevel
-git rev-parse HEAD
-```
-
-Use the base branch supplied by the finishing context. For a manual invocation without that context, inspect the common candidates:
-
-```bash
-git merge-base HEAD main
-git merge-base HEAD master
-```
-
-Select the single existing candidate, or either candidate when both resolve to the same merge base. Ask the user to confirm the base when the results differ or neither candidate exists. Then inspect the actual branch changes with:
-
-```bash
-git status --short
-git log --oneline <base>..HEAD
-git diff --name-status <base>...HEAD
-git diff --stat <base>...HEAD
-git diff <base>...HEAD
-git diff
-git diff --cached
-```
-
-Filter the selected output file from Git evidence before classifying changes. This keeps a refreshed handoff outside its own implementation scope.
-
-### Standalone Evidence
-
-Use the user's current request for intent and background. Use commit subjects and the shared Git evidence for implementation scope. Use exact verification commands and results already available in the current session. When no verification evidence exists, record `当前未提供验证证据`.
-
-Confirm that at least one committed, staged, or unstaged change exists. When every diff is empty, report that no change is available to document and stop.
-
-Treat the Git diff as implementation truth. In Task-backed mode, use `prd.md` and `contract.md` to explain why the change exists. In Standalone change mode, use the user request and commit subjects. Evidence collection completes when every changed file and every recorded unresolved finding has been classified into a user-facing module or an internal-only change.
+1. Select exactly one non-empty source: schema v3 task evidence or standalone current Git change.
+2. For Task-backed mode read optional `plan.md`, verification records, reviews, trace, and the actual Git diff.
+3. For standalone mode resolve the base revision (`git merge-base HEAD main` / `git merge-base HEAD master`; select the single existing candidate, or either when both agree, and ask the user when the results differ or neither exists), then the current committed/staged/unstaged change and verification results available in the current session. Filter the selected output file from the Git diff before classifying changes. When every diff is empty, report that no change is available to document and stop.
+4. Classify every changed behavior into direct impact, regression surface, focus modules, test scenarios, preparation, verified facts, unverified items, and known risks.
+5. Write `.superharness/tasks/{task-id}/to-tester.md` or `.superharness/to-tester.md`, creating its output directory when absent. Read an existing output before replacing it.
+6. Re-read the document and confirm all changed testable modules and evidence gaps are represented.
 
 ## Synthesize the Handoff
 
@@ -93,15 +40,10 @@ Write in Chinese for a tester who needs scope and risk, not a file-by-file imple
 - Express every focus module as a table row with its change type, change, risk, and recommended verification method.
 - Express every suggested test scenario as a table row derived from acceptance criteria, changed behavior, boundaries, error paths, and regression surfaces that appear in the evidence.
 - Extract environment, account, data, configuration, and feature-switch prerequisites that testers need before execution.
-- Separate verified facts, unverified items, and known risks. Use exact commands and concise results from `verification.md` or current-session evidence.
+- Separate verified facts, unverified items, and known risks. Use exact commands and concise results from the available verification records.
 - State missing evidence as unavailable. Ground every claim in the selected source and Git diff.
 
-## Write the Document
-
-Replace the selected output file on every run so the handoff describes the current change:
-
-- Task-backed: `.superharness/tasks/{task-id}/to-tester.md`
-- Standalone change: user-specified path or `.superharness/to-tester.md`
+## Document Structure
 
 Use this exact structure:
 
@@ -153,7 +95,7 @@ Use this exact structure:
 
 ### 已验证项
 
-- `{command}`：{result}（来源：`verification.md` 或当前会话验证证据；无证据时写“当前未提供验证证据”）
+- `{command}`：{result}（来源：任务目录中的验证记录或当前会话验证结果；无证据时写“当前未提供验证证据”）
 
 ### 尚未验证项
 
@@ -168,8 +110,7 @@ Use this exact structure:
 
 Re-read the generated file and confirm:
 
-- The selected mode and output path follow Resolve the Source.
-- Task-backed reports agree with the named task artifacts; Standalone change reports cover every committed, staged, and unstaged change in scope.
+- The selected mode and output path follow the Process; Task-backed reports agree with the named task artifacts, and standalone reports cover every committed, staged, and unstaged change in scope.
 - The six numbered sections exist once and remain in order.
 - Direct impact uses the exact `| 模块 | 变更类型 | 功能点 | 描述 |` table header, and regression impact uses the exact `| 模块 | 功能点 | 描述 |` table header.
 - Every impact row names one module and one functional point, and its description states the applicable scenario and behavior change.
@@ -179,7 +120,6 @@ Re-read the generated file and confirm:
 - Suggested scenarios use the exact `| 优先级 | 场景 | 操作 | 预期 |` table header, and every row has an observable expected result.
 - Test preparation covers environment, account and permissions, test data, configuration, and feature switches.
 - Verification, unverified items, and known risks agree with the evidence.
-- Task-backed evidence passes `superharness task evidence {task-id} --json`.
 - The file contains no placeholders or unsupported claims.
 
-Report the output path. When Task-backed mode is invoked from `superharness:finishing-a-development-branch`, return control to its option menu after generation.
+Report the output path.

@@ -7,13 +7,16 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
 	type SkillDescriptor,
+	cleanupOrphanFlatSkills,
 	cleanupOrphanPrefixedDirs,
 	discoverSkills,
+	skillTargetsPlatform,
 } from "../utils/fs.js";
 import { rewriteSkillRefs } from "../utils/skill-refs.js";
+import { applySharedSkillVariant } from "./shared-skill-variant.js";
 
 // 三种安装样式：
 // - namespace-dir: claude-code，目录命名空间天然防重名，内容原样
@@ -30,9 +33,48 @@ export interface InstallSkillsOptions {
 	packageRoot: string;
 	/** 平台标识（如 qoder）。skill 目录存在 SKILL.<platform>.md 变体时顶替 SKILL.md。 */
 	platform?: string;
+	enabled?: boolean;
+	shared?: boolean;
 }
 
 const PREFIX = "superharness";
+
+// publish/2.0.0～2.3.0 曾分发、3.x 已移除的 skill。清单保留 canonical ID，
+// 删除时统一拼接托管前缀，避免误删共享目录中同名的用户 skill。
+const LEGACY_V2_REMOVED_SKILLS = [
+	"design-with-wiki",
+	"executing-plans",
+	"finishing-a-development-branch",
+	"fix",
+	"go",
+	"grill-me",
+	"grill-with-wiki",
+	"reopen-task",
+	"subagent-driven-development",
+	"to-prd",
+	"using-git-worktrees",
+	"verification-before-completion",
+] as const;
+
+export function cleanupLegacyV2RemovedSkills(destDir: string): number {
+	let removed = 0;
+	for (const skillName of LEGACY_V2_REMOVED_SKILLS) {
+		const skillDir = join(destDir, `${PREFIX}-${skillName}`);
+		try {
+			if (
+				!statSync(skillDir).isDirectory() ||
+				!statSync(join(skillDir, "SKILL.md")).isFile()
+			) {
+				continue;
+			}
+		} catch {
+			continue;
+		}
+		rmSync(skillDir, { recursive: true, force: true });
+		removed++;
+	}
+	return removed;
+}
 
 // SKILL.<platform>.md 平台变体文件，只在匹配平台顶替 SKILL.md，任何平台产物都不保留
 const VARIANT_FILE_PATTERN = /^SKILL\.[^.]+\.md$/;
@@ -68,28 +110,54 @@ function rewriteFrontmatterName(content: string, skillName: string): string {
 }
 
 // 递归重写目录内所有 .md 文件的交叉引用
-function rewriteMdFilesInDir(dir: string): void {
+function rewriteMdFilesInDir(dir: string, siblingNames: string[] = []): void {
 	for (const entry of readdirSync(dir)) {
 		const full = join(dir, entry);
 		if (statSync(full).isDirectory()) {
-			rewriteMdFilesInDir(full);
+			rewriteMdFilesInDir(full, siblingNames);
 		} else if (entry.endsWith(".md")) {
-			writeFileSync(full, rewriteSkillRefs(readFileSync(full, "utf-8")));
+			let content = rewriteSkillRefs(readFileSync(full, "utf-8"));
+			for (const name of siblingNames) {
+				content = content.replaceAll(`../${name}/`, `../${PREFIX}-${name}/`);
+			}
+			writeFileSync(full, content);
 		}
 	}
 }
 
-function installOne(skill: SkillDescriptor, opts: InstallSkillsOptions): void {
+// A flat entry sits one level above its support files; keep its resource links usable.
+function rewriteFlatResourceLinks(content: string, skillName: string): string {
+	return content.replace(
+		/\]\(((?:references|scripts|templates|assets)\/[^)\s]+)\)/g,
+		`](${PREFIX}-${skillName}/$1)`,
+	);
+}
+
+export function installOne(
+	skill: SkillDescriptor,
+	opts: InstallSkillsOptions,
+): void {
 	const { name: skillName, sourceDir: srcDir } = skill;
+	const siblingNames: string[] = [];
 	if (opts.style === "flat-prefix") {
+		let sourceContent = readFileSync(
+			resolveSkillSource(srcDir, opts.platform),
+			"utf-8",
+		);
+		for (const name of siblingNames) {
+			sourceContent = sourceContent
+				.replaceAll(`../${name}/SKILL.md`, `${PREFIX}-${name}.md`)
+				.replaceAll(`../${name}/`, `${PREFIX}-${name}/`);
+		}
 		const content = rewriteFrontmatterName(
-			rewriteSkillRefs(
-				readFileSync(resolveSkillSource(srcDir, opts.platform), "utf-8"),
-			),
+			rewriteSkillRefs(sourceContent),
 			skillName,
 		);
 		mkdirSync(opts.destDir, { recursive: true });
-		writeFileSync(join(opts.destDir, `${PREFIX}-${skillName}.md`), content);
+		writeFileSync(
+			join(opts.destDir, `${PREFIX}-${skillName}.md`),
+			rewriteFlatResourceLinks(content, skillName),
+		);
 		const supportDir = join(opts.destDir, `${PREFIX}-${skillName}`);
 		rmSync(supportDir, { recursive: true, force: true });
 		const supportEntries = readdirSync(srcDir).filter(
@@ -102,7 +170,7 @@ function installOne(skill: SkillDescriptor, opts: InstallSkillsOptions): void {
 					recursive: true,
 				});
 			}
-			rewriteMdFilesInDir(supportDir);
+			rewriteMdFilesInDir(supportDir, siblingNames);
 		}
 		return;
 	}
@@ -117,10 +185,11 @@ function installOne(skill: SkillDescriptor, opts: InstallSkillsOptions): void {
 	}
 	mkdirSync(opts.destDir, { recursive: true });
 	cpSync(srcDir, targetDir, { recursive: true });
-	applySkillVariant(targetDir, opts.platform);
+	if (opts.shared) applySharedSkillVariant(targetDir);
+	else applySkillVariant(targetDir, opts.platform);
 
 	if (opts.style === "prefixed-dir") {
-		rewriteMdFilesInDir(targetDir);
+		rewriteMdFilesInDir(targetDir, siblingNames);
 		const skillMd = join(targetDir, "SKILL.md");
 		writeFileSync(
 			skillMd,
@@ -131,8 +200,12 @@ function installOne(skill: SkillDescriptor, opts: InstallSkillsOptions): void {
 
 // 按指定样式安装包内全部 skill，返回安装数量
 export function installSkills(opts: InstallSkillsOptions): number {
+	if (opts.enabled === false) return 0;
 	const skills = discoverSkills(opts.packageRoot);
-	const skillNames = skills.map((skill) => skill.name);
+	const targetSkills = skills.filter((skill) =>
+		skillTargetsPlatform(skill, opts.platform),
+	);
+	const skillNames = targetSkills.map((skill) => skill.name);
 
 	// namespace-dir 整体托管目录，清空重建保证孤儿目录消失
 	if (opts.style === "namespace-dir") {
@@ -144,10 +217,11 @@ export function installSkills(opts: InstallSkillsOptions): number {
 	if (opts.style === "prefixed-dir") {
 		cleanupOrphanPrefixedDirs(opts.destDir, PREFIX, skillNames);
 	}
-	// 已知债：flat-prefix 无孤儿清理——若未来从包里删除 skill，cursor 端的
-	// superharness-<name>.md 及支撑目录会残留，届时需补对应清理
-	for (const skill of skills) {
+	if (opts.style === "flat-prefix") {
+		cleanupOrphanFlatSkills(opts.destDir, PREFIX, skillNames);
+	}
+	for (const skill of targetSkills) {
 		installOne(skill, opts);
 	}
-	return skills.length;
+	return targetSkills.length;
 }

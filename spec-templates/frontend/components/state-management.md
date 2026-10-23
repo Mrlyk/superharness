@@ -1,7 +1,7 @@
 # State Management
 
-Use the state solution already installed by the repository (e.g. Redux Toolkit,
-Zustand, MobX, icestore, or React context) instead of introducing a new one.
+Use the state solution already installed by the repository. In Project projects this
+is commonly the project's installed state library.
 
 ## State Placement
 
@@ -10,17 +10,20 @@ Zustand, MobX, icestore, or React context) instead of introducing a new one.
 - Put reusable business state and effects in a domain model.
 - Put URL, server, and preload data behind the current adapters instead of
   mirroring every value into global state.
-- Do not add a second store library to a page that already uses one.
+- Do not add Redux, MobX, Zustand, or another store to a page that already uses
+  icestore.
 
-## Store Pattern
+## Icestore Pattern
 
-1. Define a domain model with typed state, pure reducers, and effects for
-   business workflows, using the store library's model/slice primitive.
-2. Assemble only the models required by the page into the page store.
-3. Mount the store `Provider` (when the library uses one) at the page boundary.
-4. Read a focused slice through the selector or hook API used by the repository.
+1. Define a domain model with `createModel`, typed state, pure reducers, and
+   effects for business workflows.
+2. Assemble only the models required by the page with `createStore`.
+3. Mount the store `Provider` at the page boundary.
+4. Read a focused slice through the store's `useModel`, `useModelState`, or
+   `useSelector` API used by the repository.
 5. Trigger named effects from containers or interaction handlers.
 
+Use `rootState` and `rootDispatch` for intentional cross-model collaboration.
 Avoid reaching into another model's internal state shape from presentation code.
 Platform overrides belong in page-store assembly or an adapter, not in the shared
 domain model.

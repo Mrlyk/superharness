@@ -1,32 +1,35 @@
 ---
 name: adversarial-review
-description: "Run an on-demand adversarial review of an already-written PRD or Plan by dispatching the adversarial-reviewer subagent."
+description: Dispatch a fresh read-only subagent after the user explicitly
+  requests an independent review of current Task-backed evidence in Qoder.
+activation:
+  policy: explicit-only
+  reason_codes:
+    - adversarial-review-requested
+side_effects:
+  - filesystem-write
+task:
+  materialize: required
+requires: []
 ---
 
-# Adversarial Review
+# Adversarial Review for Qoder
 
-Use this skill only from the existing post-commit PRD review gate or the Plan execution handoff. The caller supplies the task-id and target (`prd` or `plan`); the user chooses only whether to review.
+Dispatch a fresh read-only subagent against current Task-backed evidence. Use the `adversarial-reviewer` role when installed, otherwise an ordinary host subagent with the contract below. Review is optional and creates no workflow stage.
 
-Read `.superharness/config.yaml`. When `review.mode` is `off`, return to the caller without showing a review option. The supported first-phase values are `off` and `on-demand`.
+## Process
 
-## Inputs and Boundaries
+1. Resolve the task, target, and absolute context paths. When needed, run `superharness task create {task-id} --title "{title}" --json` to create the evidence directory on demand and attach the supplied target document.
+2. Dispatch one fresh read-only reviewer per round. Context includes task identity, optional plan, Git diff, and any existing spec indexes.
+3. Accept parsed output from a successful dispatch, then present structured verdict, finding ids, severity, evidence, and recommendations.
+4. Apply only supported findings with the smallest coherent edit, then bind follow-up review to the updated documents.
+5. Preserve the review result in `reviews/`. Stop after three unresolved rounds and ask the user which position governs.
 
-- Require a task-id and a target of `prd` or `plan` from the calling workflow. Derive every other runtime argument yourself.
-- The reviewer is always the installed `adversarial-reviewer` subagent. Its model is pinned at install time; never ask the user to pick a reviewer, model, round, timeout, schema, or session parameter.
-- The user chooses only whether to start the review. If the `adversarial-reviewer` subagent is not installed, report that `superharness update` restores it and return to the calling gate.
-- This skill is self-contained. Do not read a prompt, schema, or other attachment from this skill directory at runtime.
-
-## Context Contract
-
-Assemble the reviewer context yourself and pass every file location as an absolute path inside the dispatch prompt:
-
-- PRD context contains only `prd.md`, `contract.md`, and the original requirement summary from `workflow:start` in the task `trace.jsonl`.
-- Plan context contains only `plan.md`, `prd.md`, `contract.md`, and every `.superharness/spec/*/index.md` as absolute paths sorted by path.
-- Do not pass `task.json` as reviewer context.
+The installed `adversarial-reviewer` role retains its configured model. An ordinary subagent uses the host's existing model settings; never ask the user to pick a model, round, timeout, schema, or session parameter. If the host cannot dispatch subagents, report that independent review is unavailable and return without a verdict.
 
 ## Run a Round
 
-Each round dispatches one fresh `adversarial-reviewer` subagent — never reuse a previous review session. The dispatch prompt carries the target, the context paths above, and, on a rebuttal round, the serialized rebuttal. The subagent is read-only and returns one JSON object: `verdict` (`approved` or `revise`), `position` (`initial`, `maintain`, or `withdraw`), `summary`, and `findings` with `id`, `severity`, `title`, `evidence`, and `recommendation`.
+Each round dispatches one fresh read-only reviewer — never reuse a previous review session. The dispatch prompt carries the target, the context paths, and, on a rebuttal round, the serialized rebuttal. Require the reviewer to inspect the complete target and cited code, challenge unsupported assumptions with file evidence, preserve approved product decisions, and make no edits. The subagent returns one JSON object: `verdict` (`approved` or `revise`), `position` (`initial`, `maintain`, or `withdraw`), `summary`, and `findings` with `id`, `severity`, `title`, `evidence`, and `recommendation`.
 
 A dispatch failure or unparseable output never counts as approval. Show the concrete error and let the user continue without review or retry later.
 
@@ -34,7 +37,7 @@ Whenever a round is shown to the user, render the structured result instead of d
 
 ```text
 ### PRD adversarial review — revision required
-- Reviewer: adversarial-reviewer subagent
+- Reviewer: <actual reviewer role>
 - Round: 1
 - Summary: The payment failure path has no verifiable acceptance criteria.
 
@@ -48,8 +51,8 @@ For `approved`, keep Reviewer, Round, and Summary, followed by `Findings: none`.
 
 ## Resolve a Round
 
-- `approved` (or every disputed finding withdrawn): report the summary, then return to the calling user gate.
-- `revise`: inspect every finding against the current documents before choosing the accept or reject branch. If at least one finding is supported, use the accept branch for the supported set and report any remaining disputed findings to the user at the calling gate. Use the automatic reject branch only when no finding is accepted.
+- `approved` (or every disputed finding withdrawn): report the summary to the user.
+- `revise`: inspect every finding against the current documents before choosing the accept or reject branch. If at least one finding is supported, use the accept branch for the supported set and report any remaining disputed findings to the user. Use the automatic reject branch only when no finding is accepted.
 
 ### Accept Findings
 
@@ -58,11 +61,11 @@ Accept a finding only when its claim and evidence are supported by the current d
 - For target `prd`, update `prd.md` and synchronize `contract.md`. Compare the PRD H1 before and after the edit; update `task.json.title` only when the PRD title changed. Do not change other task metadata.
 - For target `plan`, update only `plan.md`. Do not modify `prd.md`, `contract.md`, or `task.json`.
 
-Self-review the changed documents, stage only the files allowed above, and commit the accepted revision. Do not re-review accepted findings. Return to the calling gate so the user can review and approve the revised document.
+Self-review the changed documents, stage only the files allowed above, and commit the accepted revision. Do not re-review accepted findings.
 
 ### Reject Findings
 
-Reject a finding only with explicit evidence from the current documents and a concrete drafting-model response. Serialize the disputed finding or findings into the three required rebuttal strings — `finding`, `evidence`, and `response` — and dispatch a fresh `adversarial-reviewer` subagent with the original context plus that rebuttal JSON. Keep finding ids stable across rounds.
+Reject a finding only with explicit evidence from the current documents and a concrete drafting-model response. Serialize the disputed finding or findings into the three required rebuttal strings — `finding`, `evidence`, and `response` — and dispatch a fresh read-only reviewer with the original context plus that rebuttal JSON. Keep finding ids stable across rounds.
 
 Treat the reviewer's `position` as authoritative: `withdraw` on every disputed finding ends the review as approved; `maintain` continues the disagreement.
 
@@ -73,7 +76,7 @@ Automatic review has a maximum of three rounds across the initial review and reb
 Persist the halt before asking for a decision by appending one line to the task's `trace.jsonl`:
 
 ```json
-{"ts":"<ISO time>","phase":"<current phase>","event":"review:halt","detail":"target=<target> round=3"}
+{"ts":"<ISO time>","event":"review:halt","detail":"target=<target> round=3"}
 ```
 
 Show the reviewer finding and the drafting model rebuttal side by side, including their document evidence, then ask the user to choose which position governs the document. Do not dispatch the subagent again.
@@ -81,7 +84,5 @@ Show the reviewer finding and the drafting model rebuttal side by side, includin
 If the user accepts the reviewer position, apply and commit the same target-specific edits first. If the user accepts the drafting model rebuttal, leave the documents unchanged. In both cases persist the final decision by appending:
 
 ```json
-{"ts":"<ISO time>","phase":"<current phase>","event":"review:resolve","detail":"target=<target> choice=<reviewer|author>"}
+{"ts":"<ISO time>","event":"review:resolve","detail":"target=<target> choice=<reviewer|author>"}
 ```
-
-Return to the calling gate after the resolution is recorded.

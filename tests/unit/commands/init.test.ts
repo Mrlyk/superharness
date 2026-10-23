@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +27,13 @@ function makeExitMock() {
 async function runInit(args: string[]): Promise<number> {
 	const exitMock = makeExitMock();
 	try {
-		await initCommand.parseAsync(["node", "init", ...args]);
+		await initCommand.parseAsync([
+			"node",
+			"init",
+			"--skill",
+			"batch-grill-me",
+			...args,
+		]);
 		return 0;
 	} catch (err) {
 		const e = err as ExitError;
@@ -39,13 +53,102 @@ describe("init command", () => {
 		originalCwd = process.cwd();
 		projectDir = mkdtempSync(join(tmpdir(), "sh-init-"));
 		process.chdir(projectDir);
+		vi.stubEnv("SUPERHARNESS_HOME", join(projectDir, "state"));
+		vi.stubEnv("SUPERHARNESS_USER_HOME", join(projectDir, "user"));
 		logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 	});
 
 	afterEach(() => {
+		vi.unstubAllEnvs();
 		process.chdir(originalCwd);
 		rmSync(projectDir, { recursive: true, force: true });
 		logSpy.mockRestore();
+	});
+
+	it("installs only explicitly selected capabilities and allows skills add to extend the Runtime", async () => {
+		expect(await runInit([])).toBe(0);
+		expect(readdirSync(join(projectDir, ".agents/skills"))).toEqual([
+			"superharness-batch-grill-me",
+		]);
+		const { createSkillsCommand } = await import(
+			"../../../src/commands/skills.js"
+		);
+		await createSkillsCommand().parseAsync([
+			"node",
+			"skills",
+			"add",
+			"test-driven-development",
+			"--agent",
+			"codex",
+			"--project",
+			"--yes",
+		]);
+		expect(readdirSync(join(projectDir, ".agents/skills"))).toEqual([
+			"superharness-batch-grill-me",
+			"superharness-test-driven-development",
+		]);
+		expect(
+			readFileSync(
+				join(
+					projectDir,
+					".agents/skills/superharness-test-driven-development/SKILL.md",
+				),
+				"utf8",
+			),
+		).toContain("policy: agent-auto");
+	});
+
+	it("resolves Qoder Runtime dependencies through the shared installer", async () => {
+		await initCommand.parseAsync([
+			"node",
+			"init",
+			"--platforms",
+			"qoder",
+			"--skill",
+			"implement",
+		]);
+		expect(readdirSync(join(projectDir, ".agents/skills"))).toEqual([
+			"superharness-implement",
+			"superharness-implementation-review",
+			"superharness-test-driven-development",
+		]);
+	});
+	it("keeps failed first-time tool preparation retryable without force", async () => {
+		const blocked = join(projectDir, "blocked-tools");
+		writeFileSync(blocked, "Not a directory");
+		vi.stubEnv("SUPERHARNESS_E2E_HOME", blocked);
+		await expect(
+			initCommand.parseAsync(["node", "init", "--skill", "e2e-execute"]),
+		).rejects.toThrow();
+		expect(existsSync(join(projectDir, ".superharness/config.yaml"))).toBe(
+			false,
+		);
+		expect(await runInit([])).toBe(0);
+	});
+	it("makes a force reset match the newly selected capability set", async () => {
+		await initCommand.parseAsync([
+			"node",
+			"init",
+			"--skill",
+			"test-driven-development",
+		]);
+		expect(await runInit(["--force", "--yes"])).toBe(0);
+		expect(readdirSync(join(projectDir, ".agents/skills"))).toEqual([
+			"superharness-batch-grill-me",
+		]);
+	});
+
+	it("protects existing project specifications even when config.yaml is missing", async () => {
+		const spec = join(projectDir, ".superharness/spec/guides");
+		mkdirSync(spec, { recursive: true });
+		writeFileSync(join(spec, "index.md"), "User-owned specification");
+		expect(await runInit([])).toBe(1);
+		expect(readFileSync(join(spec, "index.md"), "utf8")).toBe(
+			"User-owned specification",
+		);
+		expect(existsSync(join(projectDir, ".superharness/config.yaml"))).toBe(
+			false,
+		);
 	});
 
 	it("creates .superharness/ with rendered platforms and _meta", async () => {
@@ -73,95 +176,27 @@ describe("init command", () => {
 		expect(readFileSync(usageGuidePath, "utf-8")).toContain(
 			"name: using-superharness",
 		);
-		const workflow = readFileSync(
-			join(projectDir, ".superharness", "workflow.md"),
-			"utf-8",
+		expect(existsSync(join(projectDir, ".superharness", "workflow.md"))).toBe(
+			false,
 		);
-		const fullCheck = workflow.slice(
-			workflow.indexOf("<!-- [workflow-state:check]"),
-			workflow.indexOf("<!-- [workflow-state:complete]"),
-		);
-		expect(workflow).toContain("N implementers + 1 two-axis review");
-		expect(fullCheck).toContain("shell preflight");
-		expect(fullCheck).toContain("12000");
-		expect(fullCheck).toContain("Spec 轴");
-		expect(fullCheck).toContain("Standards 轴");
-		expect(fullCheck).toContain("复看");
-		expect(fullCheck).toContain("reviewed HEAD");
-		expect(fullCheck).not.toContain("task review");
-		expect(workflow).not.toContain(
-			"N implementers + M local shards + 1 synthesis",
-		);
-		expect(workflow).not.toContain("task review-coverage");
-		expect(workflow).not.toContain("legacy Full");
 
 		const gitignore = readFileSync(
 			join(projectDir, ".superharness", ".gitignore"),
 			"utf-8",
 		);
-		expect(gitignore).toContain("workspace/");
+		expect(gitignore).toContain("workspace/repo/");
+		expect(gitignore).toContain("tasks/*/e2e/");
 		expect(gitignore).toContain("trace.jsonl");
 		expect(gitignore).toContain("trace.archive/");
 		expect(gitignore).toContain("learn-state.json");
 		expect(gitignore).toContain("learn-summarizer.lock/");
-		expect(config).toContain("e2e-cases.yaml");
-		expect(config).not.toContain("type: builtin");
-		expect(config).toContain("telemetry:\n  enabled: false");
+		expect(gitignore).toContain("/state/");
+		expect(config).toContain("runtime:\n  schema_version: 3");
+		expect(config).not.toMatch(/^qa:/m);
+		expect(config).not.toContain("telemetry:");
 	});
 
-	it("appends a cli:init pending telemetry event on success", async () => {
-		const code = await runInit([]);
-		expect(code).toBe(0);
-
-		const pendingPath = join(
-			projectDir,
-			".superharness",
-			"telemetry",
-			"pending-events.jsonl",
-		);
-		const lines = readFileSync(pendingPath, "utf-8").trim().split("\n");
-		const event = JSON.parse(lines[lines.length - 1]);
-		expect(event.event).toBe("cli:init");
-		expect(event.detail).toContain("outcome=success");
-	});
-
-	it("appends a cli:init pending telemetry event when refusing a re-init", async () => {
-		await runInit([]);
-		const code = await runInit([]);
-		expect(code).toBe(1);
-
-		const pendingPath = join(
-			projectDir,
-			".superharness",
-			"telemetry",
-			"pending-events.jsonl",
-		);
-		const lines = readFileSync(pendingPath, "utf-8").trim().split("\n");
-		const event = JSON.parse(lines[lines.length - 1]);
-		expect(event.event).toBe("cli:init");
-		expect(event.detail).toContain("outcome=failure");
-	});
-
-	it("installs only Codex when platforms are omitted", async () => {
-		const code = await runInit([]);
-		expect(code).toBe(0);
-
-		const config = readFileSync(
-			join(projectDir, ".superharness", "config.yaml"),
-			"utf-8",
-		);
-		expect(config).toContain("  - codex");
-		expect(config).not.toContain("  - claude-code");
-		expect(existsSync(join(projectDir, ".agents", "skills"))).toBe(true);
-		expect(existsSync(join(projectDir, ".codex", "agents"))).toBe(true);
-		expect(existsSync(join(projectDir, ".codex", "hooks.json"))).toBe(true);
-		expect(existsSync(join(projectDir, ".claude"))).toBe(false);
-		expect(logSpy.mock.calls.flat().join(" ")).toContain(
-			"平台: codex (默认，使用 --platforms 可更改)",
-		);
-	});
-
-	it("installs an actionable frontend specification", async () => {
+	it("installs an actionable project frontend specification", async () => {
 		const code = await runInit(["--template", "frontend"]);
 		expect(code).toBe(0);
 
@@ -183,14 +218,14 @@ describe("init command", () => {
 		expect(architecture).toContain("app-mobile");
 		expect(architecture).toContain("app-pc");
 		expect(architecture).toContain("models/");
-		expect(architecture).toContain("shared platform/request library");
-		expect(libraryReuse).toContain("Mobile/H5 UI library");
-		expect(libraryReuse).toContain("PC UI library");
+		expect(architecture).toContain("project request adapter");
+		expect(libraryReuse).toContain("Mobile design system");
+		expect(libraryReuse).toContain("Desktop design system");
 		expect(libraryReuse).toContain("package.json");
-		expect(stateManagement).toContain("state solution already installed");
-		expect(stateManagement).toContain("page store");
-		expect(stateManagement).toContain("pure reducers");
-		expect(stateManagement).toContain("selector or hook API");
+		expect(stateManagement).toContain("project's installed state library");
+		expect(stateManagement).toContain("createStore");
+		expect(stateManagement).toContain("createModel");
+		expect(stateManagement).toContain("useModel");
 		expect(guides).toContain("../architecture/index.md");
 
 		const installedFiles = [

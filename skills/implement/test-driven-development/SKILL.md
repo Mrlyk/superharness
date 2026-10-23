@@ -1,65 +1,77 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code
-skill_type: rigid
+description: Drive observable behavior changes through public-seam RED → GREEN
+  testing. Use when the user asks to implement, add, change, adjust, optimize,
+  or fix a feature regardless of whether tests are mentioned; asks for
+  test-first development, red-green-refactor, or integration tests; or proposes
+  a risky or regression-sensitive change with an independently observable
+  expected result.
+activation:
+  policy: agent-auto
+  reason_codes:
+    - regression-risk
+    - high-risk-change
+    - tdd-requested
+side_effects:
+  - source-code-write
+task:
+  materialize: none
+requires: []
 ---
 
 # Test-Driven Development
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle — consult them before and during the loop, not after.
+Use E2E to verify application behavior. Reserve unit tests for necessary module contracts, with RED before the corresponding implementation.
 
-When exploring the codebase, read `CONTEXT.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
+Tests protect observable behavior while the implementation changes. TDD seeks less code and less knowledge to maintain; review checks that the reduction preserves behavior, clear ownership, and readable rules.
 
-## Resolve the Test Command
+## Default and stopping rule
 
-Before RED/GREEN verification, resolve the project's test command in this order:
+**Default: add zero unit tests.** Reuse or extend E2E through the application's real UI, HTTP, or CLI entry point. Documentation, formatting, mechanical changes, and type-guaranteed shapes need only their applicable checks. A broken or unavailable E2E environment does not by itself justify substitute unit tests; report the verification gap.
 
-1. Read `.superharness/spec/testing/index.md` when it exists.
-2. Otherwise inspect the repository manifest and lockfile: `package.json`, Python manifests, `pom.xml`, Gradle files, or `Package.swift`.
-3. Prefer the framework's single-file or single-test invocation for the red-green loop.
-4. Record a newly discovered command in `.superharness/spec/testing/index.md` when that project convention allows updating the specification.
+When a unit test qualifies below, start with one test for the changed module contract. Add another only for a distinct caller-visible risk that existing verification cannot catch. Stop when that contract is protected. Do not add tests per function, branch, file, coverage target, or imagined edge case, or hide a large suite inside loops to claim fewer tests.
 
-## What a good test is
+## Unit test admission
 
-Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification — "user can checkout with valid cart" tells you exactly what capability exists — and survives refactors because it doesn't care about internal structure.
+Before creating or expanding a unit test, identify the **module entry point, its real external caller, independent contract, and gap left by E2E or existing tests**. If any is missing, use other verification. A package API, module facade, or published protocol can qualify; the `public` or `export` keyword alone cannot.
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+Exercise the entry point with its real internal collaborators. Helpers, DTO accessors, internal services, and per-layer methods do not qualify merely because another file calls them. Never expose internals just to test them. Do not assert source/SQL/XML text, private state through reflection, annotations, or internal call counts/order. A name such as `ContractTest` does not establish a module contract. See [tests.md](tests.md).
 
-## Seams — where tests go
+## Implementation order
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+**Never write a unit test after implementing its corresponding behavior change.** For work that arrives already implemented, run existing tests, E2E/integration checks, or direct verification. Do not backfill unit tests for reassurance or coverage, or rewind correct code to manufacture RED. A newly discovered defect is a new change: establish its cause and, if the admission rule allows a unit test, reproduce it before fixing it.
 
-**Test only at pre-agreed seams.** No test is written at an unconfirmed seam. You can't test everything — agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+For an admitted unit test, run it and observe failure caused by the missing contract, then make the minimal implementation pass. Refactor only after GREEN. An import error, missing dependency, or mocked failure is not behavioral RED. Preserve user edits and existing useful tests; maintaining an existing test for an explicitly changed contract is allowed.
 
-For Full work, the approved plan task's **Public Seams** are already confirmed. Do not prompt the user again.
+## Smallest clear implementation
 
-For Lite work, read `contract.md` **Test Seams** first; ask the user only when the relevant seam is missing or unclear.
+For behavior not yet implemented, use a runnable E2E (or admitted contract test) to take one caller-visible requirement through RED, a clear implementation, then GREEN. Preserve the exceptions above for already-implemented work and unavailable E2E. Existing behavior is a constraint; existing internal structure can change.
 
-## Verification mode — which slices get a test
+Before adding a layer, flag, or shared helper, identify the current caller or invariant it serves and what complexity it removes. Start with the operation that already owns the rule; a new coordinator should leave that rule with its owner and avoid a second write path. Similar-looking code with different policy owners does not justify a shared abstraction. Do not add future extension points or expose internals to tests.
 
-Behavior slices carry a **verification mode** decided at plan time. Only `tested` slices enter the red-green loop. A `verified` slice is covered by its declared gate — run or confirm that gate's evidence; do not write a dedicated test for it. Never downgrade a `tested` slice on your own: when a slice looks misclassified, stop and return `NEEDS_CONTEXT` naming the slice instead of silently deviating.
+When a change crosses domain, persistence, effect, or lifecycle boundaries, or replaces a module, read [simplification.md](simplification.md). Use only the relevant lenses to find coupled concerns, caller obligations, and obstacles to replacing the implementation. A local edit needs no architecture exercise.
 
-When no mode is declared (legacy plans, direct invocations), treat a slice as `tested` only when it has an independent expectation source, meaningful error space (branching, boundaries, transformation, state transitions, protocol compatibility), and a failure observable at a public seam; otherwise name the gate that covers it.
+After GREEN, remove redundancy made unnecessary on the changed path. Check the whole path: a shorter function that moves policy or ordering obligations onto callers has not reduced that burden. Keep direct control flow, necessary validation, failure distinctions, and useful tests; stop at the task's scope or when further deletion obscures an invariant.
 
-## Anti-patterns
+Re-run applicable behavior checks after simplification. Briefly state the removed code, concepts, or caller obligations and any necessary complexity retained, citing the affected path. If no simplification is justified, say so. When review is requested or warranted, use `implementation-review`; do not weaken behavior checks to meet a size target.
 
-- **Implementation-coupled** — mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
-- **Tautological** — the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth — a known-good literal, a worked example, the spec.
-- **Horizontal slicing** — writing all tests first, then all implementation. Bulk tests verify *imagined* behavior: you test the *shape* of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead — one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
-- **Low-signal** — asserts static copy, fixed strings, constants, or framework-guaranteed behavior. The test can fail, but only when someone edits that value on purpose: requirement change and test change are always the same edit, so it catches zero unintended regressions. Distinct from tautological, which cannot fail by construction. Copy that is itself a contract is worth testing: legal, price, or payment wording, accessibility names, i18n key mappings, state-dependent copy, and prompt or skill text whose content is executable behavior.
+## Independent evidence
 
-## Rules of the loop
+<CRITICAL_REQUIREMENT>
+Tautological tests considered harmful.
 
-- **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
-- **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review stage after the red → green implementation cycle.
+Expected results MUST come from caller-visible requirements or an independent specification. Duplicating production logic or confirming self-authored fixtures or mocks is invalid.
+</CRITICAL_REQUIREMENT>
+
+Mock only system boundaries; see [mocking.md](mocking.md). Run the task's applicable verification against the final revision. State what actually ran and any unverified behavior.
 
 ## Verification checklist
 
-- [ ] The slice's verification mode is `tested`; each `verified` slice got its gate evidence confirmed, not a new test.
-- [ ] The test observes an agreed public seam.
-- [ ] Its expected value is independent of the implementation.
-- [ ] The focused test failed for the intended missing behavior before implementation.
-- [ ] One minimal implementation made that slice pass.
-- [ ] Mocks, when needed, isolate only system boundaries.
-- [ ] Focused verification is green before the next slice.
+- [ ] E2E or existing checks cover the change; any added unit test fills a stated gap.
+- [ ] Each unit test uses a real module entry point and caller, with no internal assertions.
+- [ ] Expected results are independent of the implementation.
+- [ ] Each new unit test failed for the missing contract before its implementation changed.
+- [ ] Real internal collaborators run; substitutes isolate only system boundaries.
+- [ ] No redundant or post-implementation unit tests were added.
+- [ ] The implementation adds only what current behavior needs; simplification preserves readable rules, boundaries, and useful tests.
+- [ ] Applicable checks passed on the final revision; remaining gaps are explicit.

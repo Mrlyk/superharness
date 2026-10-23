@@ -1,0 +1,17 @@
+{
+	"repository": "https://github.com/affaan-m/ECC",
+	"revision": "cc91c24f9a35dc79811f2326b6cbf4a74739009a",
+	"sources": [
+		"commands/react-review.md",
+		"agents/react-reviewer.md",
+		"agents/typescript-reviewer.md",
+		"agents/code-reviewer.md"
+	],
+	"license": "MIT",
+	"adaptations": [
+		"Merged React and TypeScript lanes into the existing code-quality axis",
+		"Removed fixed dual-agent orchestration and Next/RSC-only defaults",
+		"Retained caller-protection, confidence and zero-finding filters"
+	],
+	"modifications": []
+}

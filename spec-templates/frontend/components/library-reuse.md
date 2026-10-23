@@ -1,12 +1,12 @@
-# Library Reuse
+# Project Library Reuse
 
 Reuse an existing, maintained capability before creating a local replacement.
 Use this order:
 
 1. An existing project component or wrapper with the required behavior.
-2. A supported component from the project's installed UI component libraries.
+2. A supported component from the installed design system.
 3. A platform, request, navigation, storage, date, environment, or monitoring
-   capability from the project's shared base libraries.
+   capability from the existing request/platform adapter.
 4. A small local composition or adapter around those primitives.
 5. A new foundational component only when the earlier options are proven
    insufficient.
@@ -27,9 +27,9 @@ Use this order:
 
 | Package | Prefer it for | Keep out of it |
 |---|---|---|
-| Mobile/H5 UI library | Mobile primitives, feedback, overlays, form controls | PC-only layout and business state |
-| PC UI library | PC navigation, dialogs, loading, enterprise form patterns | Mobile interaction patterns |
-| Shared base library | Request, URL/navigation, environment, storage, monitoring, date helpers | Feature UI and page-owned business state |
+| Mobile design system | Mobile/H5 primitives, feedback, overlays, form controls | PC-only layout and business state |
+| Desktop design system | PC navigation, dialogs, loading, enterprise form patterns | Mobile interaction patterns |
+| the existing request/platform adapter | Request, URL/navigation, environment, storage, monitoring, date helpers | Feature UI and page-owned business state |
 | State library | Domain models, page stores, providers, model hooks | Ephemeral leaf-component UI state |
 
 ## Adapters and Wrappers
@@ -48,7 +48,7 @@ Keep wrappers narrow:
 
 ## Reuse Checklist
 
-- [ ] Search local components and all shared package imports first.
+- [ ] Search local components and all Project package imports first.
 - [ ] Confirm the chosen export exists in the installed version.
 - [ ] Match the current platform and established wrapper.
 - [ ] Explain any new dependency or foundational component in the change.

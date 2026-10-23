@@ -1,7 +1,7 @@
 {
   "name": "superharness",
-  "version": "2.2.0",
-  "description": "AI tool-agnostic workflow engine for software engineering",
+  "version": "4.0.0",
+  "description": "Portable engineering skills for coding agents",
   "type": "module",
   "mainBranch": "main",
   "bin": {
@@ -14,21 +14,29 @@
     "agents",
     "hooks",
     "spec-templates",
-    "templates"
+    "templates",
+    "scripts/install-cli-dependencies.mjs",
+    "scripts/cli-dependencies.json",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "docs/images"
   ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
     "link:local": "npm run build && npm link && superharness --version",
-    "test": "vitest run --silent=passed-only --maxWorkers=4",
-    "test:unit": "vitest run tests/unit --silent=passed-only --maxWorkers=4",
-    "test:e2e": "vitest run tests/e2e --silent=passed-only",
+    "test": "npm run test:unit && npm run test:e2e && npm run test:skill-scripts",
+    "test:unit": "vitest run tests/unit --silent=passed-only --maxWorkers=2",
+    "test:e2e": "npm run build && vitest run tests/e2e --silent=passed-only",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "check:skills": "node scripts/check-skills.mjs",
-    "prepare": "simple-git-hooks"
+    "check:skills": "node scripts/check-skills.mjs && node scripts/generate-capability-contract.mjs --check && node scripts/sync-node-runtime.mjs --check",
+    "prepare": "simple-git-hooks",
+    "test:skill-scripts": "node scripts/test-skill-scripts.mjs",
+    "check:public": "node scripts/check-public-package.mjs",
+    "prepublishOnly": "npm run build && npm run typecheck && npm run lint && npm run check:skills && npm test && npm run check:public"
   },
   "simple-git-hooks": {
     "pre-commit": "npm run check:skills"
@@ -42,7 +50,7 @@
   },
   "keywords": [
     "ai",
-    "workflow",
+    "runtime",
     "tdd",
     "skills",
     "claude-code",
@@ -60,17 +68,18 @@
     "vitest": "^3.0.0"
   },
   "dependencies": {
+    "@clack/prompts": "0.11.0",
     "commander": "^13.0.0",
+    "jsonc-parser": "3.3.1",
     "picocolors": "^1.1.1",
+    "smol-toml": "1.9.1",
     "yaml": "^2.9.0"
-  },
-  "optionalDependencies": {
-    "agent-browser": "*"
   },
   "engines": {
     "node": ">=20.0.0"
   },
   "publishConfig": {
-    "registry": "https://registry.npmjs.org"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   }
 }

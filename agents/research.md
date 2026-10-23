@@ -1,6 +1,7 @@
 ---
 name: research
-description: "Research subagent for subagent-driven-development workflow. Dispatched to investigate codebase patterns, gather context, or answer technical questions without making changes."
+description: "Read-only research agent for codebase patterns, current behavior, dependency contracts, and technical questions."
+managed-by: superharness
 ---
 
 # Research Agent

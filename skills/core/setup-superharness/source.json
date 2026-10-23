@@ -1,0 +1,12 @@
+{
+	"repository": "https://github.com/affaan-m/ECC",
+	"revision": "cc91c24f9a35dc79811f2326b6cbf4a74739009a",
+	"sources": ["skills/inherit-legacy-style/SKILL.md"],
+	"license": "MIT",
+	"adaptations": [
+		"Reused Golden Files, counterexamples and module-boundary discovery",
+		"Stored findings in existing Superharness spec instead of a second rules file",
+		"Removed persistent hooks, per-turn declarations and separate incremental rule logs",
+		"Added separate Ice, Umi, Rax, React and Vue2/Vuex boundaries"
+	]
+}

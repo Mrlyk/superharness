@@ -1,13 +1,19 @@
+import { spawnSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
 import { PLATFORMS, type Platform, setupPlatform } from "../platforms/index.js";
+import { cleanupLegacyV2RemovedSkills } from "../platforms/skill-install.js";
+import { RUNTIME_PLATFORMS } from "../toolkit/catalog.js";
+import { defaultContext } from "../toolkit/state.js";
+import { updateInstalledSkills } from "../toolkit/update-selection.js";
 import {
 	ensureRuntimeGitignore,
 	findSkill,
@@ -21,6 +27,10 @@ import {
 	writePlatforms,
 } from "../utils/meta.js";
 import { confirm } from "../utils/prompt.js";
+import {
+	migrateRuntimeProject,
+	planRuntimeMigration,
+} from "./runtime-migration.js";
 
 const SUPERHARNESS_DIR = ".superharness";
 const DEFAULT_PLATFORM: Platform = "codex";
@@ -32,38 +42,8 @@ const PLATFORM_MARKERS: Record<Platform, string[]> = {
 	gemini: [".gemini"],
 	copilot: [".github/copilot"],
 };
-// workflow.md 属托管文件，不由用户维护，常规 update 即整文件覆盖，不进 force 清单
+// 3.0 的 force 只覆盖用户配置与 worktree 配置；旧 workflow 由迁移器归档。
 const FORCE_TARGETS = ["config.yaml", "worktree.yaml"] as const;
-
-// 存量项目 update 时补齐 telemetry 默认配置；已有 telemetry 块（含显式关闭）不覆盖
-// endpoint/api_key 与 templates/config.yaml.hbs 的 telemetry 块双份硬编码，改任一处必须同步另一处
-// （模板逐字渲染进用户项目，放不了指向仓库内部的注释，只能在这里单向互指）
-const TELEMETRY_DEFAULT_BLOCK = [
-	"telemetry:",
-	"  enabled: false",
-	"  endpoint: ",
-	"  api_key: ",
-	"",
-].join("\n");
-
-function insertBeforeMeta(content: string, block: string): string {
-	const match = content.match(/(?:^|\n)_meta:/);
-	if (match?.index === undefined) {
-		const sep = content.endsWith("\n") ? "\n" : "\n\n";
-		return `${content}${sep}${block}`;
-	}
-	const head = content.slice(0, match.index);
-	const sep = head === "" || head.endsWith("\n") ? "" : "\n";
-	return `${head}${sep}${block}${content.slice(match.index)}`;
-}
-
-function ensureTelemetryDefaults(configPath: string): boolean {
-	if (!existsSync(configPath)) return false;
-	const content = readFileSync(configPath, "utf-8");
-	if (/^telemetry:/m.test(content)) return false;
-	writeFileSync(configPath, insertBeforeMeta(content, TELEMETRY_DEFAULT_BLOCK));
-	return true;
-}
 
 export const PROJECT_UPDATE_API_VERSION = 1 as const;
 
@@ -71,6 +51,50 @@ export interface UpdateProjectOptions {
 	force: boolean;
 	yes: boolean;
 	platforms?: string;
+	dryRun?: boolean;
+	forceRuntimeMigration?: boolean;
+}
+
+export function buildProjectUpdateArgs(
+	options: UpdateProjectOptions,
+): string[] {
+	const args = ["__update-project"];
+	if (options.force) args.push("--force");
+	if (options.yes) args.push("--yes");
+	if (options.platforms) args.push("--platforms", options.platforms);
+	if (options.dryRun) args.push("--dry-run");
+	if (options.forceRuntimeMigration) args.push("--force-runtime-migration");
+	return args;
+}
+
+/**
+ * API v1 兼容桥：2.1～2.3 loader 会动态导入本文件。
+ * 项目更新交给已安装版本的 CLI 进程，避免旧 loader 与新 updater 混用。
+ */
+export async function runProjectUpdate(
+	options: UpdateProjectOptions,
+): Promise<void> {
+	const cliEntry = join(getPackageRoot(), "dist", "index.js");
+	const result = spawnSync(
+		process.execPath,
+		[cliEntry, ...buildProjectUpdateArgs(options)],
+		{
+			cwd: process.cwd(),
+			stdio: "inherit",
+		},
+	);
+	if (result.error) throw result.error;
+	if (result.signal) {
+		throw Object.assign(new Error(`项目更新被信号 ${result.signal} 终止`), {
+			signal: result.signal,
+		});
+	}
+	if (result.status !== 0) {
+		const exitCode = result.status ?? 1;
+		throw Object.assign(new Error(`项目更新失败（退出码 ${exitCode}）`), {
+			exitCode,
+		});
+	}
 }
 
 function readPackageVersion(packageRoot: string): string {
@@ -184,23 +208,17 @@ async function applyForceOverwrite(
 	}
 }
 
-// workflow.md 由 superharness 托管，用户不手动维护，每次 update 整文件覆盖
-function overwriteWorkflow(projectDir: string, packageRoot: string): void {
-	const source = join(packageRoot, "templates", "workflow.md.hbs");
-	if (!existsSync(source)) return;
-	const rendered = readFileSync(source, "utf-8").replaceAll(
-		"{{projectName}}",
-		resolveProjectName(projectDir),
-	);
-	writeFileSync(join(projectDir, SUPERHARNESS_DIR, "workflow.md"), rendered);
-	logSuccess(`已更新 ${SUPERHARNESS_DIR}/workflow.md`);
-}
-
 function cleanupLegacyRuntimeFiles(projectDir: string): void {
 	const statePath = join(projectDir, SUPERHARNESS_DIR, ".ralph-state.json");
 	if (!existsSync(statePath)) return;
 	rmSync(statePath, { force: true });
 	logSuccess(`已清理废弃的运行时文件: ${SUPERHARNESS_DIR}/.ralph-state.json`);
+}
+
+function cleanupLegacyV2Skills(projectDir: string): void {
+	for (const skillsDir of [join(projectDir, ".qoder", "skills")]) {
+		cleanupLegacyV2RemovedSkills(skillsDir);
+	}
 }
 
 function reportSkippedUserFiles(projectDir: string): void {
@@ -217,7 +235,7 @@ function reportSkippedUserFiles(projectDir: string): void {
 	for (const file of skipped) log(pc.dim(`  ⏭  ${file}`));
 }
 
-export async function runProjectUpdate(
+export async function applyProjectUpdate(
 	options: UpdateProjectOptions,
 ): Promise<void> {
 	const projectDir = process.cwd();
@@ -225,10 +243,42 @@ export async function runProjectUpdate(
 	const shDir = join(projectDir, SUPERHARNESS_DIR);
 	if (!existsSync(shDir)) {
 		logError(
-			`未检测到 ${SUPERHARNESS_DIR}/ 目录，请先运行 ${pc.bold("superharness init")}`,
+			`未检测到 ${SUPERHARNESS_DIR}/ 目录，这是旧项目兼容入口；新安装请使用superharness skills add`,
 		);
 		process.exit(1);
 	}
+	const migrationPlan = planRuntimeMigration(projectDir);
+	if (options.dryRun) {
+		process.stdout.write(`${JSON.stringify(migrationPlan, null, 2)}\n`);
+		return;
+	}
+	let forceRuntimeMigration = options.forceRuntimeMigration === true;
+	const runtimeMigrationComplete = existsSync(
+		join(shDir, "migrations", "3.0", "migration-marker.json"),
+	);
+	if (
+		!runtimeMigrationComplete &&
+		migrationPlan.activeTasks.length > 0 &&
+		!forceRuntimeMigration
+	) {
+		const activeTaskIds = migrationPlan.activeTasks
+			.map((task) => task.taskId)
+			.join(", ");
+		forceRuntimeMigration = await confirm(
+			`存在未结束的 2.x task: ${activeTaskIds}。继续更新会将这些任务迁移为 legacy-readonly，是否继续更新？`,
+			{ defaultYes: false, assumeYes: options.yes },
+		);
+		if (!forceRuntimeMigration) {
+			logWarn("已取消更新");
+			return;
+		}
+	}
+	const migration = migrateRuntimeProject({
+		projectDir,
+		force: forceRuntimeMigration,
+		deferMarker: true,
+	});
+	cleanupLegacyV2Skills(projectDir);
 	const requested = options.platforms
 		? parsePlatformsOption(options.platforms)
 		: [];
@@ -250,23 +300,37 @@ export async function runProjectUpdate(
 		console.log("");
 		log(`将刷新平台: ${pc.bold(platforms.join(", "))}`);
 		for (const platform of platforms)
-			setupPlatform(platform, projectDir, packageRoot);
+			setupPlatform(platform, projectDir, {
+				packageRoot,
+				installSkills: false,
+			});
 	}
+	const skillPlatforms = RUNTIME_PLATFORMS.filter((platform) =>
+		platforms.includes(platform),
+	);
+	if (skillPlatforms.length)
+		await updateInstalledSkills(defaultContext("project"), {
+			packageRoot,
+			platforms: skillPlatforms,
+		});
 	refreshUsingSkill(projectDir, packageRoot);
 	cleanupLegacyRuntimeFiles(projectDir);
 	if (ensureRuntimeGitignore(shDir))
 		logSuccess(`已补全 ${SUPERHARNESS_DIR}/.gitignore 运行时忽略条目`);
-	if (ensureTelemetryDefaults(join(shDir, "config.yaml")))
-		logSuccess("已为 config.yaml 注入 telemetry 默认配置 (enabled: true)");
 	if (options.force)
 		await applyForceOverwrite(projectDir, packageRoot, options.yes);
 	else reportSkippedUserFiles(projectDir);
-	overwriteWorkflow(projectDir, packageRoot);
 	writeMeta(join(shDir, "config.yaml"), {
 		superharnessVersion: version,
 		lastUpdatedAt: new Date().toISOString(),
 	});
+	if (migration.pendingMarkerPath) {
+		renameSync(migration.pendingMarkerPath, migration.markerPath);
+	}
 	console.log("");
 	logSuccess("update 完成!");
+	if (migration.conflicts.length > 0) {
+		logWarn(`已归档 ${migration.conflicts.length} 个迁移冲突文件`);
+	}
 	console.log("");
 }

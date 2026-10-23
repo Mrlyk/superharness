@@ -56,24 +56,19 @@ describe("Claude Code parent-thread hooks", () => {
 		).toBe(false);
 	});
 
-	it("injects the stop telemetry hook with the claude-code platform argument", () => {
+	it("omits the removed reporting hook with the claude-code platform argument", () => {
 		const projectDir = makeTempDir();
 		setupClaudeCode(projectDir, makePackageRoot());
 		const settings = JSON.parse(
 			readFileSync(join(projectDir, ".claude", "settings.json"), "utf-8"),
 		);
-		expect(settings.hooks.Stop[0].hooks[0]).toEqual({
-			type: "command",
-			command:
-				'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/telemetry-stop.js" --platform claude-code',
-			timeout: 10,
-		});
+		expect(settings.hooks.Stop).toBeUndefined();
 		expect(
 			existsSync(join(projectDir, ".claude", "hooks", "telemetry-stop.js")),
-		).toBe(true);
+		).toBe(false);
 	});
 
-	it("does not duplicate the stop telemetry hook on repeated update", () => {
+	it("does not restore reporting hooks on repeated update", () => {
 		const projectDir = makeTempDir();
 		const packageRoot = makePackageRoot();
 		setupClaudeCode(projectDir, packageRoot);
@@ -81,7 +76,7 @@ describe("Claude Code parent-thread hooks", () => {
 		const settings = JSON.parse(
 			readFileSync(join(projectDir, ".claude", "settings.json"), "utf-8"),
 		);
-		expect(settings.hooks.Stop).toHaveLength(1);
+		expect(settings.hooks.Stop).toBeUndefined();
 	});
 
 	it("removes the retired managed PreToolUse hook and preserves user hooks", () => {
@@ -156,34 +151,6 @@ describe("Claude Code parent-thread hooks", () => {
 });
 
 describe("Claude Code update deletion propagation", () => {
-	it("installs canonical lightweight TDD and subagent skills byte-for-byte", () => {
-		const projectDir = makeTempDir();
-		const packageRoot = getPackageRoot();
-		setupClaudeCode(projectDir, packageRoot);
-
-		for (const name of [
-			"test-driven-development",
-			"subagent-driven-development",
-		]) {
-			const installed = readFileSync(
-				join(
-					projectDir,
-					".claude",
-					"commands",
-					"superharness",
-					name,
-					"SKILL.md",
-				),
-				"utf-8",
-			);
-			const canonical = readFileSync(
-				join(packageRoot, "skills", "implement", name, "SKILL.md"),
-				"utf-8",
-			);
-			expect(installed).toBe(canonical);
-		}
-	});
-
 	it("removes stale files left over in a previously copied skill dir", () => {
 		const projectDir = makeTempDir();
 		const packageRoot = makePackageRoot();
@@ -205,17 +172,23 @@ describe("Claude Code update deletion propagation", () => {
 		expect(existsSync(staleFile)).toBe(false);
 	});
 
-	it("removes legacy managed agent files but keeps user-authored agents", () => {
+	it("removes managed-by: superharness\nlegacy agent files but keeps user-authored agents", () => {
 		const projectDir = makeTempDir();
 		const packageRoot = makePackageRoot(true);
 		const agentsDir = join(projectDir, ".claude", "agents");
 		mkdirSync(agentsDir, { recursive: true });
-		writeFileSync(join(agentsDir, "spec-reviewer.md"), "legacy managed agent");
+		writeFileSync(
+			join(agentsDir, "spec-reviewer.md"),
+			"managed-by: superharness\nlegacy agent",
+		);
 		writeFileSync(
 			join(agentsDir, "task-review-shard.md"),
-			"legacy managed agent",
+			"managed-by: superharness\nlegacy agent",
 		);
-		writeFileSync(join(agentsDir, "task-reviewer.md"), "legacy managed agent");
+		writeFileSync(
+			join(agentsDir, "task-reviewer.md"),
+			"managed-by: superharness\nlegacy agent",
+		);
 		writeFileSync(join(agentsDir, "my-custom.md"), "user-authored agent");
 
 		setupClaudeCode(projectDir, packageRoot);
@@ -232,14 +205,11 @@ describe("Claude Code update deletion propagation", () => {
 
 		setupClaudeCode(projectDir, getPackageRoot());
 
-		const implement = readFileSync(join(agentsDir, "implement.md"), "utf-8");
 		const check = readFileSync(join(agentsDir, "check.md"), "utf-8");
 		const summarizer = readFileSync(
 			join(agentsDir, "learn-summarizer.md"),
 			"utf-8",
 		);
-		expect(implement).toContain("model: sonnet");
-		expect(implement).toContain("effort: medium");
 		expect(check).toContain("model: opus");
 		expect(check).toContain("effort: high");
 		expect(summarizer).toContain("model: haiku");
@@ -320,12 +290,15 @@ describe("Cursor update deletion propagation", () => {
 		expect(existsSync(join(commandsDir, "my-notes.md"))).toBe(true);
 	});
 
-	it("removes legacy managed agent files but keeps user-authored agents", () => {
+	it("removes managed-by: superharness\nlegacy agent files but keeps user-authored agents", () => {
 		const projectDir = makeTempDir();
 		const packageRoot = makePackageRoot(true);
 		const agentsDir = join(projectDir, ".cursor", "agents");
 		mkdirSync(agentsDir, { recursive: true });
-		writeFileSync(join(agentsDir, "code-reviewer.md"), "legacy managed agent");
+		writeFileSync(
+			join(agentsDir, "code-reviewer.md"),
+			"managed-by: superharness\nlegacy agent",
+		);
 		writeFileSync(join(agentsDir, "my-custom.md"), "user-authored agent");
 
 		setupCursor(projectDir, packageRoot);

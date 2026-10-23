@@ -14,20 +14,22 @@ import {
 	agentTargetsPlatform,
 	parseAgentMd,
 } from "./agent-toml.js";
+import { installSharedPlatformSkills } from "./shared-skill-install.js";
 import { removeLegacyAgentFiles } from "./shared.js";
-import { installSkills } from "./skill-install.js";
 
-export function setupQoder(projectDir: string, packageRoot: string): void {
-	// 复制 skill 到 .qoder/skills/（带 superharness- 前缀）
-	const count = installSkills({
-		style: "prefixed-dir",
-		destDir: join(projectDir, ".qoder", "skills"),
-		packageRoot,
-		platform: "qoder",
-	});
-	logSuccess(
-		`Qoder: 已复制 ${count} 个 skill 到 .qoder/skills/（superharness- 前缀）`,
-	);
+export function setupQoder(
+	projectDir: string,
+	packageRoot: string,
+	installSkillAssets = true,
+): void {
+	// 复制 skill 到 .agents/skills/（带 superharness- 前缀）
+	const count = installSkillAssets
+		? installSharedPlatformSkills(projectDir, packageRoot, "qoder")
+		: 0;
+	if (installSkillAssets)
+		logSuccess(
+			`Qoder: 已复制 ${count} 个 skill 到 .agents/skills/（superharness- 前缀）`,
+		);
 
 	const agentCount = installQoderAgents(projectDir, packageRoot);
 	if (agentCount > 0) {
@@ -41,14 +43,17 @@ export function setupQoder(projectDir: string, packageRoot: string): void {
 		settingsPath,
 		new Set([
 			"node .qoder/hooks/pre-tool-use.js",
+			"node .qoder/hooks/telemetry-stop.js --platform qoder",
 			"node .qoder/hooks/subagent-stop.js",
+			"node .qoder/hooks/tool-observe.js",
+			"node .qoder/hooks/completion-guard.js",
 		]),
 	);
 	const hooksCopied = copySelectedHookScripts(
 		packageRoot,
 		join(projectDir, ".qoder", "hooks"),
 		{
-			hookFiles: ["qoder-user-prompt-submit.js", "telemetry-stop.js"],
+			hookFiles: ["qoder-user-prompt-submit.js"],
 			referencingConfigs: [settingsPath],
 		},
 	);
@@ -68,23 +73,10 @@ export function setupQoder(projectDir: string, packageRoot: string): void {
 				],
 			},
 		],
-		Stop: [
-			{
-				hooks: [
-					{
-						type: "command",
-						command: "node .qoder/hooks/telemetry-stop.js --platform qoder",
-					},
-				],
-			},
-		],
 	});
-	logSuccess("Qoder: 已创建 settings.json (UserPromptSubmit + Stop)");
+	logSuccess("Qoder: 已创建 Runtime Event Bridge");
 	logWarn(
 		"Qoder: 使用 UserPromptSubmit 实现 session-start 等价注入，并按 session_id 防重复注入",
-	);
-	logWarn(
-		"Qoder: skills 目录改为 superharness- 前缀命名，旧的无前缀 skill 目录可手动删除",
 	);
 }
 

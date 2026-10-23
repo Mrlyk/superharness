@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { Command } from "commander";
 import { logSuccess } from "../utils/log.js";
+import {
+	primaryRepository,
+	readTaskRepositories,
+} from "../utils/task-repositories.js";
 import { readTaskState } from "../utils/task-store.js";
 import { pruneTaskWorktree } from "../utils/task-worktree-cleanup.js";
 import { createTaskWorktree } from "../utils/task-worktree-create.js";
@@ -28,10 +32,16 @@ export function createTaskWorktreeCommand(cwd: () => string): Command {
 		.action((taskId: string, options: { json?: boolean }) => {
 			const projectDir = cwd();
 			const state = readTaskState(taskPath(projectDir, taskId));
+			const primary = primaryRepository(
+				readTaskRepositories(state, projectDir),
+			);
+			const repositoryPath = state.repositories?.[primary.id]?.worktree_path;
 			const persistedWorktreePath =
-				typeof state.worktree_path === "string"
-					? state.worktree_path
-					: undefined;
+				state.schema_version === 3 && typeof repositoryPath === "string"
+					? repositoryPath
+					: typeof state.worktree_path === "string"
+						? state.worktree_path
+						: undefined;
 			const path = resolveTaskWorktreePath({
 				projectDir,
 				taskId,

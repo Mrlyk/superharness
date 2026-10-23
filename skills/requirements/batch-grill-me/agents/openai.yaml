@@ -1,4 +1,4 @@
 interface:
   display_name: "Batch Grill Me"
   short_description: "Sharpen a plan a round of questions at a time"
-  default_prompt: "Use $batch-grill-me to resolve every current decision-frontier question round by round."
+  default_prompt: "Use $batch-grill-me to resolve the decisions needed to deliver this requirement without overdesigning it."

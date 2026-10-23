@@ -6,6 +6,7 @@ import { setupQoder } from "./qoder.js";
 
 export const PLATFORMS = [
 	"claude-code",
+
 	"codex",
 	"cursor",
 	"qoder",
@@ -18,20 +19,23 @@ export type Platform = (typeof PLATFORMS)[number];
 export function setupPlatform(
 	platform: Platform,
 	projectDir: string,
-	packageRoot: string,
+	source: string | { packageRoot: string; installSkills: boolean },
 ): void {
+	const packageRoot = typeof source === "string" ? source : source.packageRoot;
+	const installSkills =
+		typeof source === "string" ? true : source.installSkills;
 	switch (platform) {
 		case "claude-code":
-			setupClaudeCode(projectDir, packageRoot);
+			setupClaudeCode(projectDir, packageRoot, installSkills);
 			break;
 		case "codex":
-			setupCodex(projectDir, packageRoot);
+			setupCodex(projectDir, packageRoot, installSkills);
 			break;
 		case "qoder":
-			setupQoder(projectDir, packageRoot);
+			setupQoder(projectDir, packageRoot, installSkills);
 			break;
 		case "cursor":
-			setupCursor(projectDir, packageRoot);
+			setupCursor(projectDir, packageRoot, installSkills);
 			break;
 		case "gemini":
 			logWarn("Gemini CLI: Markdown→TOML 转换待开发 (Phase 4)");

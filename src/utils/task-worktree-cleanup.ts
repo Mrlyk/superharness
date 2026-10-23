@@ -1,6 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { readTaskState, taskPathFor } from "./task-store.js";
+import {
+	primaryRepository,
+	readTaskRepositories,
+} from "./task-repositories.js";
+import { readTaskRecord } from "./task-store.js";
 import { resolvePrimaryWorktree } from "./worktree-layout.js";
 
 export type PruneWorktreeStatus = "removed" | "preserved" | "already_absent";
@@ -59,13 +63,16 @@ export function pruneTaskWorktree(
 	projectDir: string,
 	input: PruneTaskWorktreeInput,
 ): PruneTaskWorktreeResult {
-	const state = readTaskState(taskPathFor(projectDir, input.taskId));
+	const record = readTaskRecord(projectDir, input.taskId);
+	const state = record.state;
+	const primary = primaryRepository(readTaskRepositories(state, projectDir));
 	const path =
-		typeof state.worktree_path === "string" ? state.worktree_path : "";
+		record.schemaVersion === 3
+			? (primary.worktree_path ?? "")
+			: typeof state.worktree_path === "string"
+				? state.worktree_path
+				: "";
 	if (!path) return preserve(input.taskId, "", "MISSING_WORKTREE_PATH");
-	if (state.phase !== "complete" || state.status !== "completed") {
-		return preserve(input.taskId, path, "TASK_NOT_COMPLETED");
-	}
 	const primaryDir = resolvePrimaryWorktree(projectDir);
 	try {
 		if (realpathSync(path) === primaryDir) {

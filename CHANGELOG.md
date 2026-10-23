@@ -1,5 +1,30 @@
 # Changelog
 
+## [4.0.0] - 2026-10-23
+
+### Breaking changes
+
+- 技能默认全局安装，使用 `--project [path]` 选择项目范围；移除公开的 `init` 命令。已有项目使用 `update --project` 刷新，按需通过 `skills migrate` 迁移到全局。
+- 从固定流程改为按任务选择独立能力，旧任务保留为只读历史，不再使用 Full/Lite、固定阶段或完成拦截。
+- 完全移除 telemetry、技能调用采集、后台同步、默认上报配置与采集 Hook。保留本地项目规范注入和按需学习记录。
+- E2E 改为 Playwright CLI 操作与轻量报告，移除旧 `init/install/verify/discover/timing` 执行器、源码指纹、冻结清单及自动 Mock 准备流程。
+
+### Added
+
+- 23 个可安装的通用工程技能，覆盖需求澄清、规划、TDD、实现审查、浏览器测试、组件测试、技术方案、技术绘图和开发／测试交接。
+- 技能分类安装、依赖解析、冲突保护和安装清单；Codex 与 Qoder 共用 `.agents/skills`，保留多宿主归属。
+- `skills migrate --dry-run` 预览项目迁移；先验证全局替代，再清理已登记的项目技能、Agent 和 Hook，保留项目规范与历史任务。
+- Task-backed 证据、独立计划提交、跨仓登记和按需 worktree 管理。
+- `e2e doctor`、`e2e cli` 与 `e2e report`；报告统计通过、失败、阻塞和未执行，保留截图、录屏及脱敏请求响应。
+- `check:public` 发布包检查，阻止私有服务地址、私有依赖、上报模块与测试文件进入 npm 分发。
+
+### Changed
+
+- `superharness update` 通过公共 npm registry 升级 CLI，再刷新全局或指定项目中的已安装技能。
+- 技能内容与前端模板采用通用项目约定；公开版不包含企业专属集成或业务知识库。
+- 中英文 README 与架构／执行流程配图更新为 4.0 的按需能力模型。
+- 技能脚本测试统一放在 `tests/skills/`，不会随技能分发。
+
 ## 2026-08-10 — 2.2.0
 
 与主开发线全量对齐的大版本同步。**BREAKING**：移除 0.9.x 的 init 级 lite/full 双模式架构（`sh-*` 技能、PlatformAdapter、stop-verify/stop-learn 钩子），统一为单一端到端工作流 + 任务级 profile（默认 full，显式 `[lite]` 标记走轻量实现循环）。

@@ -132,6 +132,9 @@ export function buildReviewPrompt(request: BuildReviewPromptRequest): string {
 	const requirement = request.context.originalRequirementSummary
 		? `\n原始需求摘要：${request.context.originalRequirementSummary}`
 		: "";
+	const gitDiff = request.context.gitDiff
+		? `\n当前 Git diff：\n${request.context.gitDiff}`
+		: "";
 	const rebuttal = request.rebuttal
 		? [
 				"",
@@ -172,7 +175,7 @@ export function buildReviewPrompt(request: BuildReviewPromptRequest): string {
 		dimension,
 		"审查材料（绝对路径）：",
 		materials,
-		`${requirement}${rebuttal}`,
+		`${requirement}${gitDiff}${rebuttal}`,
 		"</review_target>",
 		"<review_method>",
 		"主动寻找会导致错误范围、错误实现、无法验收或高成本返工的遗漏、矛盾和隐含假设。追踪异常输入、失败状态、依赖不可用、顺序变化及部分完成时文档是否仍然成立。",

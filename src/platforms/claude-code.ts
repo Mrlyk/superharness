@@ -28,7 +28,11 @@ const LEGACY_CLAUDE_HOOK_COMMANDS = new Set(
 	].map((file) => `node .claude/hooks/${file}`),
 );
 
-export function setupClaudeCode(projectDir: string, packageRoot: string): void {
+export function setupClaudeCode(
+	projectDir: string,
+	packageRoot: string,
+	installSkillAssets = true,
+): void {
 	const claudeDir = join(projectDir, ".claude");
 	const commandsDir = join(claudeDir, "commands", "superharness");
 	const agentsDir = join(claudeDir, "agents");
@@ -37,14 +41,16 @@ export function setupClaudeCode(projectDir: string, packageRoot: string): void {
 	// 1. 复制 skill。superharness 命名空间目录整体由我们托管，先清空重建，
 	// 保证包里已删除的 skill（孤儿目录）在用户项目里也随之消失。
 	const count = installSkills({
+		enabled: installSkillAssets,
 		style: "namespace-dir",
 		destDir: commandsDir,
 		packageRoot,
 		platform: "claude-code",
 	});
-	logSuccess(
-		`Claude Code: 已复制 ${count} 个 skill 到 .claude/commands/superharness/`,
-	);
+	if (installSkillAssets)
+		logSuccess(
+			`Claude Code: 已复制 ${count} 个 skill 到 .claude/commands/superharness/`,
+		);
 
 	// 2. 复制 agent（先清理已废弃的托管 agent，用户自建文件不动）
 	const agentsSrc = join(packageRoot, "agents");
@@ -74,17 +80,18 @@ export function setupClaudeCode(projectDir: string, packageRoot: string): void {
 		settingsPath,
 		new Set([
 			...LEGACY_CLAUDE_HOOK_COMMANDS,
+			`${claudeHookCommand("telemetry-stop.js")} --platform claude-code`,
+			"node .claude/hooks/telemetry-stop.js --platform claude-code",
 			claudeHookCommand("pre-tool-use.js"),
 			claudeHookCommand("subagent-start.js"),
 			claudeHookCommand("subagent-stop.js"),
+			claudeHookCommand("tool-observe.js"),
+			claudeHookCommand("completion-guard.js"),
+			`${claudeHookCommand("skill-invocation.js")} --platform claude-code`,
 		]),
 	);
 	const hooksCopied = copySelectedHookScripts(packageRoot, hooksDir, {
-		hookFiles: [
-			"session-start.js",
-			"user-prompt-submit.js",
-			"telemetry-stop.js",
-		],
+		hookFiles: ["session-start.js", "user-prompt-submit.js"],
 		referencingConfigs: [settingsPath],
 	});
 	if (hooksCopied > 0) {
@@ -118,19 +125,6 @@ export function setupClaudeCode(projectDir: string, packageRoot: string): void {
 				],
 			},
 		],
-		Stop: [
-			{
-				hooks: [
-					{
-						type: "command",
-						command: `${claudeHookCommand("telemetry-stop.js")} --platform claude-code`,
-						timeout: 10,
-					},
-				],
-			},
-		],
 	});
-	logSuccess(
-		"Claude Code: 已合并 settings.json (SessionStart + UserPromptSubmit + Stop)",
-	);
+	logSuccess("Claude Code: 已合并 Runtime Event Bridge");
 }

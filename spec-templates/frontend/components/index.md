@@ -9,7 +9,7 @@
 
 ## Quality Check
 
-- [ ] Existing local and library components were considered before new primitives
+- [ ] Existing local and Project components were considered before new primitives
 - [ ] Components have focused responsibilities and typed props
 - [ ] State management follows established patterns
 - [ ] Loading, empty, error, and success states are handled

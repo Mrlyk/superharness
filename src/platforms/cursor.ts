@@ -13,7 +13,11 @@ import { adaptAgentMarkdown, agentTargetsPlatform } from "./agent-toml.js";
 import { removeLegacyAgentFiles } from "./shared.js";
 import { installSkills } from "./skill-install.js";
 
-export function setupCursor(projectDir: string, packageRoot: string): void {
+export function setupCursor(
+	projectDir: string,
+	packageRoot: string,
+	installSkillAssets = true,
+): void {
 	const skillsDir = join(projectDir, ".cursor", "skills");
 	const commandsDir = join(projectDir, ".cursor", "commands");
 	const agentsDir = join(projectDir, ".cursor", "agents");
@@ -21,14 +25,17 @@ export function setupCursor(projectDir: string, packageRoot: string): void {
 	// 1. 复制 skill（prefixed-dir：.cursor/skills/superharness-<name>/ 目录式安装，
 	// scripts/references 等子目录随源完整保留）；旧版平铺装置（.cursor/commands/superharness-*.md）
 	// 整体废弃：空清单 = 全部托管平铺文件按孤儿清理；用户自建文件不动
-	cleanupOrphanFlatSkills(commandsDir, "superharness", []);
+	if (installSkillAssets)
+		cleanupOrphanFlatSkills(commandsDir, "superharness", []);
 	const count = installSkills({
+		enabled: installSkillAssets,
 		style: "prefixed-dir",
 		destDir: skillsDir,
 		packageRoot,
 		platform: "cursor",
 	});
-	logSuccess(`Cursor: 已复制 ${count} 个 skill 到 .cursor/skills/`);
+	if (installSkillAssets)
+		logSuccess(`Cursor: 已复制 ${count} 个 skill 到 .cursor/skills/`);
 
 	// 2. 复制 agent（先清理已废弃的托管 agent，用户自建文件不动）
 	const agentsSrc = join(packageRoot, "agents");

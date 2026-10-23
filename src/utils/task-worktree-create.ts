@@ -10,14 +10,31 @@ import {
 } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { readTaskState, taskPathFor, writeTaskState } from "./task-store.js";
 import {
+	primaryRepository,
+	readTaskRepositories,
+} from "./task-repositories.js";
+import {
+	type TaskState,
+	readTaskState,
+	taskPathFor,
+	writeTaskState,
+} from "./task-store.js";
+import {
+	readWorktreeDirectory,
 	resolvePrimaryWorktree,
 	resolveTaskWorktreePath,
 } from "./worktree-layout.js";
 
 export interface CreateTaskWorktreeInput {
 	taskId: string;
+}
+
+export interface CreateTaskWorktreeRepositoryResult {
+	id: string;
+	path: string;
+	branch: string;
+	reused: boolean;
 }
 
 export interface CreateTaskWorktreeResult {
@@ -30,6 +47,7 @@ export interface CreateTaskWorktreeResult {
 	node_modules: "symlinked" | "skipped";
 	post_create: string[];
 	verify: string[];
+	repositories: CreateTaskWorktreeRepositoryResult[];
 }
 
 function git(repoDir: string, args: string[]): string {
@@ -140,7 +158,6 @@ function readWorktreeRunConfig(primaryDir: string): WorktreeRunConfig {
 const STATE_COPY_ENTRIES = [
 	join(".superharness", "spec"),
 	join(".superharness", "config.yaml"),
-	join(".superharness", "workflow.md"),
 	join(".superharness", "worktree.yaml"),
 ];
 
@@ -167,17 +184,112 @@ function copyTaskState(input: {
 	return copied;
 }
 
-/** 双写：主仓与 worktree 两份 task.json 都持有 worktree_path，hooks 靠它定位活动任务。 */
-function writeBackWorktreePath(input: {
+/**
+ * 双写：主仓与 worktree 两份 task.json 都持有 worktree_path，hooks 靠它定位活动任务。
+ * 多仓场景下同时把每个参与仓的 worktree_path 逐仓写回 task.repositories[id]。
+ */
+function writeBackWorktreePaths(input: {
 	primaryDir: string;
 	worktreePath: string;
 	taskId: string;
+	repositoryResults: CreateTaskWorktreeRepositoryResult[];
 }): void {
 	const primaryTaskPath = taskPathFor(input.primaryDir, input.taskId);
 	const task = readTaskState(primaryTaskPath);
-	task.worktree_path = input.worktreePath;
+	if (task.repositories) {
+		for (const result of input.repositoryResults) {
+			const entry = task.repositories[result.id];
+			if (entry) entry.worktree_path = result.path;
+		}
+	}
+	if (task.schema_version !== 3) task.worktree_path = input.worktreePath;
 	writeTaskState(primaryTaskPath, task);
 	writeTaskState(taskPathFor(input.worktreePath, input.taskId), task);
+}
+
+/** 任一仓新建了 worktree，或已登记仓的 worktree_path 尚未落盘时，需要写回。 */
+function needsWorktreePathWriteBack(
+	state: TaskState,
+	repositoryResults: CreateTaskWorktreeRepositoryResult[],
+): boolean {
+	if (repositoryResults.some((result) => !result.reused)) return true;
+	if (!state.repositories) {
+		return typeof state.worktree_path !== "string" || !state.worktree_path;
+	}
+	return repositoryResults.some((result) => {
+		const entry = state.repositories?.[result.id];
+		return entry !== undefined && typeof entry.worktree_path !== "string";
+	});
+}
+
+interface RepoWorktreeOutcome extends CreateTaskWorktreeRepositoryResult {
+	gitignoreUpdated: boolean;
+	copied: string[];
+	nodeModules: "symlinked" | "skipped";
+}
+
+/** 单仓的建/复用 worktree 逻辑，主仓与参与仓共用；copyState 控制是否复制 superharness 状态。 */
+function ensureRepoWorktree(input: {
+	id: string;
+	repoDir: string;
+	path: string;
+	branch: string;
+	copyState: boolean;
+	taskId: string;
+}): RepoWorktreeOutcome {
+	const registered = findRegisteredWorktree(input.repoDir, input.path);
+	if (registered) {
+		const registeredBranch = registered.branch?.replace(/^refs\/heads\//, "");
+		if (registeredBranch !== input.branch) {
+			throw new Error(
+				`WORKTREE_BRANCH_MISMATCH: ${input.id}: ${input.path} is on ${registeredBranch ?? "detached HEAD"}, expected ${input.branch}`,
+			);
+		}
+		return {
+			id: input.id,
+			path: input.path,
+			branch: registeredBranch ?? input.branch,
+			reused: true,
+			gitignoreUpdated: false,
+			copied: [],
+			nodeModules: "skipped",
+		};
+	}
+	if (existsSync(input.path)) {
+		throw new Error(`WORKTREE_PATH_OCCUPIED: ${input.id}: ${input.path}`);
+	}
+	const gitignoreUpdated = ensureWorktreePathIgnored(input.repoDir, input.path);
+	addWorktree({
+		repoDir: input.repoDir,
+		path: input.path,
+		branch: input.branch,
+	});
+	const copied = input.copyState
+		? copyTaskState({
+				primaryDir: input.repoDir,
+				worktreePath: input.path,
+				taskId: input.taskId,
+			})
+		: [];
+	const nodeModules = linkNodeModules(input.repoDir, input.path);
+	return {
+		id: input.id,
+		path: input.path,
+		branch: input.branch,
+		reused: false,
+		gitignoreUpdated,
+		copied,
+		nodeModules,
+	};
+}
+
+/** 参与仓 worktree 路径：读该仓自己的 worktree.yaml（缺省回落 .worktrees）。 */
+function participantWorktreePath(repoDir: string, taskId: string): string {
+	const configuredDir = readWorktreeDirectory(repoDir);
+	const root = isAbsolute(configuredDir)
+		? resolve(configuredDir)
+		: resolve(repoDir, configuredDir);
+	return join(root, taskId);
 }
 
 function linkNodeModules(
@@ -202,60 +314,88 @@ export function createTaskWorktree(
 	input: CreateTaskWorktreeInput,
 ): CreateTaskWorktreeResult {
 	const state = readTaskState(taskPathFor(projectDir, input.taskId));
-	const primaryDir = resolvePrimaryWorktree(projectDir);
+	const repositories = readTaskRepositories(state, projectDir);
+	const primaryRepo = primaryRepository(repositories);
+	const primaryDir = resolvePrimaryWorktree(primaryRepo.path);
+	const persistedEntry = state.repositories?.[primaryRepo.id]?.worktree_path;
 	const persisted =
-		typeof state.worktree_path === "string" && state.worktree_path
-			? state.worktree_path
-			: undefined;
+		state.schema_version === 3
+			? typeof persistedEntry === "string" && persistedEntry
+				? persistedEntry
+				: undefined
+			: typeof state.worktree_path === "string" && state.worktree_path
+				? state.worktree_path
+				: undefined;
 	const path = resolveTaskWorktreePath({
-		projectDir,
+		projectDir: primaryRepo.path,
 		taskId: input.taskId,
 		persistedWorktreePath: persisted,
 	});
 	const branch = `superharness/${input.taskId}`;
 	const runConfig = readWorktreeRunConfig(primaryDir);
-	const base: Omit<CreateTaskWorktreeResult, "reused" | "gitignore_updated"> = {
-		mode: "task",
+
+	const repositoryResults: CreateTaskWorktreeRepositoryResult[] = [];
+	const primaryOutcome = ensureRepoWorktree({
+		id: primaryRepo.id,
+		repoDir: primaryDir,
 		path,
 		branch,
-		copied: [],
-		node_modules: "skipped",
+		copyState: true,
+		taskId: input.taskId,
+	});
+	repositoryResults.push({
+		id: primaryOutcome.id,
+		path: primaryOutcome.path,
+		branch: primaryOutcome.branch,
+		reused: primaryOutcome.reused,
+	});
+
+	for (const repo of repositories) {
+		if (repo.id === primaryRepo.id) continue;
+		const repoPath = participantWorktreePath(repo.path, input.taskId);
+		try {
+			const outcome = ensureRepoWorktree({
+				id: repo.id,
+				repoDir: repo.path,
+				path: repoPath,
+				branch,
+				copyState: false,
+				taskId: input.taskId,
+			});
+			repositoryResults.push({
+				id: outcome.id,
+				path: outcome.path,
+				branch: outcome.branch,
+				reused: outcome.reused,
+			});
+		} catch (error) {
+			const succeededIds = repositoryResults
+				.map((result) => result.id)
+				.join(", ");
+			const message = error instanceof Error ? error.message : String(error);
+			throw new Error(`${message} (already created: ${succeededIds})`);
+		}
+	}
+
+	if (needsWorktreePathWriteBack(state, repositoryResults)) {
+		writeBackWorktreePaths({
+			primaryDir,
+			worktreePath: primaryOutcome.path,
+			taskId: input.taskId,
+			repositoryResults,
+		});
+	}
+
+	return {
+		mode: "task",
+		path: primaryOutcome.path,
+		branch: primaryOutcome.branch,
+		reused: primaryOutcome.reused,
+		gitignore_updated: primaryOutcome.gitignoreUpdated,
+		copied: primaryOutcome.copied,
+		node_modules: primaryOutcome.nodeModules,
 		post_create: runConfig.post_create,
 		verify: runConfig.verify,
-	};
-	const registered = findRegisteredWorktree(primaryDir, path);
-	if (registered) {
-		const registeredBranch = registered.branch?.replace(/^refs\/heads\//, "");
-		if (registeredBranch !== branch) {
-			throw new Error(
-				`WORKTREE_BRANCH_MISMATCH: ${path} is on ${registeredBranch ?? "detached HEAD"}, expected ${branch}`,
-			);
-		}
-		return {
-			...base,
-			branch: registeredBranch,
-			reused: true,
-			gitignore_updated: false,
-		};
-	}
-	if (existsSync(path)) throw new Error(`WORKTREE_PATH_OCCUPIED: ${path}`);
-	const gitignoreUpdated = ensureWorktreePathIgnored(primaryDir, path);
-	addWorktree({ repoDir: primaryDir, path, branch });
-	const copied = copyTaskState({
-		primaryDir,
-		worktreePath: path,
-		taskId: input.taskId,
-	});
-	writeBackWorktreePath({
-		primaryDir,
-		worktreePath: path,
-		taskId: input.taskId,
-	});
-	return {
-		...base,
-		copied,
-		node_modules: linkNodeModules(primaryDir, path),
-		reused: false,
-		gitignore_updated: gitignoreUpdated,
+		repositories: repositoryResults,
 	};
 }

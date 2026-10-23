@@ -1,0 +1,11 @@
+{
+	"repository": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+	"revision": "chrome-devtools-mcp-v1.9.0",
+	"sources": ["skills/cookie-debugging/SKILL.md", "README.md"],
+	"license": "Apache-2.0",
+	"adaptations": [
+		"Focused the first release on network, Cookie, login redirects and console stacks",
+		"Disabled CrUX and usage statistics in the installed MCP recipe",
+		"Removed credential persistence and background-service assumptions"
+	]
+}

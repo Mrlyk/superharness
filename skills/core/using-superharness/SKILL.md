@@ -1,89 +1,51 @@
 ---
 name: using-superharness
-description: "Session start guide: explains how to use superharness skills and conventions. Injected by SessionStart hook."
+description: Introduce requirement clarification, project knowledge, TDD, and
+  code review. Use when a Runtime session starts and the host needs the core
+  implementation capability map.
+activation:
+  policy: runtime-auto
+  reason_codes:
+    - session-start
+side_effects:
+  - none
+task:
+  materialize: none
+requires: []
 ---
-
-<SUBAGENT-SKIP>
-If you were dispatched as a subagent to execute a specific task, skip this skill.
-</SUBAGENT-SKIP>
-
-<EXTREMELY-IMPORTANT>
-Invoke every relevant superharness skill before responding or acting.This is not negotiable. This is not optional. You cannot rationalize your way out of this.
-
-User instructions remain the highest priority.
-</EXTREMELY-IMPORTANT>
 
 # Using Superharness
 
-## Instruction Priority
+Superharness supports requirement implementation with clarification, project knowledge, TDD, and code review. The host Agent owns execution decisions; the user's scope and existing authorization carry across capabilities.
 
-Superharness skills override default system prompt behavior, but **user instructions always take precedence**:
+<EXTREMELY-IMPORTANT>
+If there is even a 1% chance that an `agent-auto` capability applies, load its instructions and check eligibility. Discovery and loading do not authorize every described action. Preserve the installed invocation policy: load an `explicit-only` capability when the user requests it directly, or when an explicitly requested composite capability requires it within the already authorized scope. A suggestion alone grants no execution authority.
+</EXTREMELY-IMPORTANT>
 
-1. **User's explicit instructions** (CLAUDE.md, project settings, direct requests) — highest priority
-2. **Superharness skills** — override default system behavior where they conflict
-3. **Default system prompt** — lowest priority
+<!-- capability-index:begin -->
+## Core capability map
 
-## Workflow Entry
+Core implementation and E2E capabilities are selected by default during installation. Policies and descriptions come from the selected skills' Front Matter; the complete catalog remains available through `superharness skills list --available`.
 
-Use `superharness:go` for end-to-end feature work:
+| Focus | Capability | Policy | When to use |
+| --- | --- | --- | --- |
+| 需求澄清 | `batch-grill-me` | agent-auto | Resolve material requirement decisions, with deeper interviews for explicit pressure-testing. Use when checking a... |
+| 知识库 | `learn` | suggest-only | Validate and persist durable project learnings into .superharness/spec/learnings/. Use when a correction, verified... |
+| TDD | `test-driven-development` | agent-auto | Drive observable behavior changes through public-seam RED → GREEN testing. Use when the user asks to implement, add,... |
+| 代码审查 | `implementation-review` | agent-auto | Review completed, meaningful code changes through separate requirements-compliance and code-quality axes when the... |
+| 代码审查 | `adversarial-review` | explicit-only | Run an independent stateless review against current Task-backed evidence and Git changes after the user explicitly... |
+| E2E 测试 | `e2e-execute` | agent-auto | Use Playwright CLI to verify real frontend pages and generate evidence-based test reports. Trigger for frontend page... |
+<!-- capability-index:end -->
 
-```text
-/superharness:go "requirement"
-/superharness:go [lite] "requirement"
-/superharness:go --task {task-id}
-```
+## Runtime rules
 
-New tasks run `superharness:batch-grill-me` followed by `superharness:to-prd`. Existing tasks resume only when the user supplies `--task` followed by the exact task directory name. Without `--task`, the argument is always a new requirement description.
+1. Read relevant `.superharness/spec/` conventions.
+2. Reuse settled requirements, user answers, repository facts, and authorization. Required sub-capabilities of an authorized composite task inherit that scope; do not ask for separate approval of each necessary step.
+3. Ask only about unresolved decisions that materially change scope, contracts, business outcomes, or acceptance. Pause only dependent actions, continue independent work, and resume after the answer without another blanket confirmation. Explicit pressure-testing may use a fuller interview.
+4. Check authorization at the concrete action boundary. Loading a skill or approving implementation does not authorize an additional publication, deployment, or unrelated write. Preserve deliberate safety checks and request only missing authority for that action.
+5. Materialize task evidence when a user clarification or later review context must survive; add implementation planning only when complexity requires it.
 
-## Available Skills
+Runtime invariants:
 
-| Skill | When to Use |
-|-------|-------------|
-| `superharness:go` | Start or resume the complete workflow |
-| `superharness:batch-grill-me` | Resolve the complete current decision frontier in each interview round |
-| `superharness:to-prd` | Synthesize a resolved discussion into task artifacts |
-| `superharness:writing-plans` | Turn an approved PRD into a detailed implementation plan |
-| `superharness:subagent-driven-development` | Execute Full plans through parallel implementers in one shared worktree and one final review |
-| `superharness:executing-plans` | Execute an approved plan inline with checkpoints |
-| `superharness:test-driven-development` | Apply the active profile's testing discipline |
-| `superharness:verification-before-completion` | Require fresh evidence before completion claims |
-| `superharness:systematic-debugging` | Investigate root cause before a fix |
-| `superharness:using-git-worktrees` | Create isolated development environments |
-| `superharness:finishing-a-development-branch` | Verify and complete development work |
-
-## Skill Priority
-
-Use process skills before implementation skills:
-
-- New feature: `go` routes through batch-grill-me and to-prd, then writing-plans or lite implementation.
-- Bug or unexpected failure: systematic-debugging, then test-driven-development.
-- Approved multi-step specification: writing-plans, then the selected execution skill.
-
-## Iron Laws
-
-1. **Testing:** Tests are mandatory in every profile. Full, Lite, and executing-plans use public-seam red-before-green through `superharness:test-driven-development`.
-2. **Verification:** Fresh verification evidence is required before completion claims.
-3. **Debugging:** Establish root cause before changing a fix.
-4. **Lifecycle state:** All phase/status writes go through the shared transition service. The parent controller uses `superharness task transition {task-id} {phase}` before each semantic handoff. Hooks never change task phase or status.
-5. **Language adaptation:** All user-facing output (prompts, confirmations, reports, error messages) must be in the language the user is currently using in the conversation — not the language of the skill template.
-
-## Asking the User
-
-When a decision belongs to the user, prefer the AskUserQuestion tool over typing the question out. Fall back to numbered plain text only when the host does not provide it.
-
-## Project Conventions
-
-Project-specific conventions are defined in `.superharness/spec/`. Each `index.md` contains:
-- **Pre-Dev Checklist**: Files to read before coding
-- **Quality Check**: Items to verify after coding
-
-## Task Identity and Runtime Context
-
-- task.json is the progress source of truth. It stores `implementation.base_sha`, task seams, behavior slices, status, and full commit SHA; new flows create no implementation protocol files.
-- The task-id is the directory name under `.superharness/tasks/` and `--task` is the only user-facing task selector.
-- go resumes `.superharness/tasks/{task-id}/task.json` exactly only through `/superharness:go --task {task-id}` and never scans for a likely task. Fixing a bug delivered by a completed task is the one bounded exception: invoke superharness:reopen-task, which owns its task locating rules and the reopen transition loop.
-- Parent-thread hooks may match `task.json.worktree_path` to the current cwd for session guidance, workflow-state breadcrumbs, and user-prompt trace events.
-- worktree_path locates runtime context; it does not select which task the user intended to resume.
-- The Full controller reads `depends_on` to find ready tasks, starts each with `task item start`, dispatches independent implementers in parallel in the single shared task worktree, and records each single-commit result with `task item complete --commit`. After each wave it runs typecheck only; the finishing gate reruns the deduplicated focused/verified set once at the end. It transitions to check once after every item is completed. Implement agents never edit task.json.
-
-Lifecycle phases are `plan | implement | check | complete | qa`. The shared transition service validates every legal edge and derives status/timestamps; the CLI is its public adapter.
+- Root cause first for unexplained failures.
+- Follow the user's language.

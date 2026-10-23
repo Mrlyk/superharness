@@ -3,9 +3,10 @@
 // Node builtins + git subprocess only. No npm dependencies.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectReportMetrics } from "./report-metrics.mjs";
 
 const GAP_THRESHOLD_MS = 30 * 60 * 1000;
 const DISPATCH_SPAN_CAP_MS = 3 * 60 * 60 * 1000;
@@ -161,7 +162,6 @@ function commitLog(repo, base, head) {
 }
 
 function numstat(repo, args) {
-	// 文档行数不计入代码量（与 telemetry snapshot 口径一致）
 	const out = git(repo, [
 		...args,
 		"--",
@@ -319,7 +319,6 @@ function countPhaseEvents(traceEvents) {
 	};
 }
 
-// 与 src/telemetry/performance.ts 保持同步；snapshot.test.ts 的双跑用例负责防漂移。
 function summarizeStagePerformance(traceEvents, definition) {
 	const summary = {
 		attempts: 0,
@@ -633,12 +632,24 @@ function crossRepoCommitLog(items, repo, warnings) {
 }
 
 function main() {
+	if (process.argv.includes("--runtime")) {
+		process.stdout.write(
+			`${JSON.stringify(collectReportMetrics(process.argv.slice(2)), null, "\t")}\n`,
+		);
+		return;
+	}
 	const { taskDir, repo: repoArg } = parseArgs(process.argv);
 	if (!taskDir) {
 		throw new MetricsError("缺少必需参数 <task-dir>");
 	}
 
 	const evidence = loadTaskEvidence(taskDir);
+	if (evidence.task.schema_version === 3) {
+		process.stdout.write(
+			`${JSON.stringify(collectReportMetrics(process.argv.slice(2)), null, "\t")}\n`,
+		);
+		return;
+	}
 	const repo = resolveRepo(taskDir, repoArg);
 	const warnings = [...evidence.warnings];
 
@@ -739,7 +750,10 @@ function main() {
 	process.stdout.write(`${JSON.stringify(result, null, "\t")}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (
+	process.argv[1] &&
+	fileURLToPath(import.meta.url) === realpathSync(process.argv[1])
+) {
 	try {
 		main();
 	} catch (err) {

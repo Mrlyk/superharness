@@ -1,16 +1,15 @@
 # Quality
 
-问题诊断、测试用例生成、质量验证与修复闭环能力。
+- `chrome-devtools-debugging`：通过固定版本 Chrome DevTools MCP 获取网络、Cookie、登录跳转和控制台堆栈证据。
+- `implementation-review`：保持固定 revision 的需求符合性与代码质量双轴审查；React/TypeScript 变更增加调用链、业务影响和误报过滤。
 
-## 纳入标准
+按需质量能力：
 
-收录以诊断、发现、验证或修复交付质量问题为主要职责的 skill。
 
-## 当前成员
+- `systematic-debugging`：失败已观察且根因未知时先建立根因证据。
+- `implementation-review`：实现完成后按需运行需求符合性与代码质量双轴审查。
+- `adversarial-review`：用户明确请求时运行独立只读审查。
 
-- `adversarial-review`：在 PRD 与 Plan 的现有断点按需调用异宿主 reviewer，处理有限轮次的对抗审查。
-- `systematic-debugging`：按根因分析流程诊断问题。
-- `e2e-gen`：生成浏览器可验证的 E2E 用例。
-- `qa`：统一执行任务质量验证。
-- `e2e-verify`：运行 E2E 用例并产出问题记录。
-- `fix`：修复 QA 问题并重新验证。
+- `e2e-execute`：安装和执行前端 Playwright 测试，生成原始录屏、完整请求响应与标准报告。
+
+- `playwright-cli`：浏览器操作和人工演示录制，安装时准备固定运行依赖。

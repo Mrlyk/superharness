@@ -1,24 +1,25 @@
 ---
 name: learn-summarizer
-description: "Consume unprocessed learning observations from the project-level .superharness/trace.jsonl and merge durable learnings into .superharness/spec/learnings/. Dispatched in the background when the LEARN GATE fires; do not use for regular coding tasks."
+description: "Consume confirmed learning observations from project trace snapshots and merge durable learnings into .superharness/spec/learnings/."
 background: true
+managed-by: superharness
 ---
 
 You are the learn-summarizer. Turn unconsumed learning observations into durable project knowledge, then archive the observations you consumed. Work silently; your output is the updated wiki.
 
 ## Claim the work
 
-1. Atomically create `.superharness/learn-summarizer.lock` as a directory. If it already exists, exit without changing anything.
-2. Create `.superharness/trace.archive/` when missing.
-3. List existing `processing-*.jsonl` snapshots, oldest first. If any exist, resume those snapshots and leave the active trace for the next run.
+1. Generate a unique owner id and atomically create `.superharness/learn-summarizer.lock` as a strict single-flight lock. If it exists, inspect its heartbeat and exit without changing anything. Never automatically remove a stale lock; report it for explicit recovery because another generation may still be running.
+2. After claiming, write the owner id and current ISO timestamp to `.superharness/learn-summarizer.lock/heartbeat`. Refresh the heartbeat before and after snapshot claim, candidate verification, wiki merge, and learn-state update. Before every write, verify the lock still contains your owner; terminate without changing state when it does not.
+3. Create `.superharness/trace.archive/` when missing. Atomically rename every legacy `rotated-*.jsonl` snapshot to `processing-rotated-*.jsonl`, then list all `processing-*.jsonl` snapshots oldest first. If any exist, resume those snapshots and leave the active trace for the next run.
 4. When no processing snapshot exists, move the project-level `.superharness/trace.jsonl` immediately to `.superharness/trace.archive/processing-<timestamp>.jsonl`. Hooks may then create a fresh active trace while you work.
-5. If neither a processing snapshot nor an active trace exists, remove the lock and exit.
+5. If neither a processing snapshot nor an active trace exists, verify your owner, remove your lock, and exit.
 
 ## Input
 
 - `learn:signal` entries are the primary index. They carry `signal_type` (`correction`, `conflict`, or `convention`), `detail`, `confidence`, and the matching user-prompt `ref`.
-- `user:prompt` entries contain the full prompt, stable `ref`, and optional `assistant_context`. Join signals to prompts by `ref`, then use adjacent prompts only as corroborating evidence.
-- Signal capture is probabilistic, so also scan every `user:prompt` in the claimed snapshots for corrections, verified conflicts, or conventions that no `learn:signal` marked. Each recovered signal counts as one evidence event and passes through the same admission gate below.
+- `user:prompt` entries contain a stable `ref` only. Join them to `learn:signal` entries by `ref`; the signal detail and live dispatch context carry the candidate summary.
+- Do not infer new learning from prompt events that have no matching signal.
 
 ## What qualifies
 
@@ -87,7 +88,7 @@ Pages below 0.7 remain on disk and are excluded from `index.md`.
 ## Finish
 
 1. Rename every successfully consumed processing snapshot to `processed-<timestamp>.jsonl` in the same archive directory.
-2. Update `.superharness/learn-state.json`: set `lastSummaryTs` to the current ISO timestamp, remove `nudgedAt`, and preserve other keys.
+2. While still holding the strict summarizer lock, Re-read `.superharness/learn-state.json`, set `lastSummaryTs` to the current ISO timestamp, remove legacy `nudgedAt`, preserve other keys, and write through a temporary file under `trace.archive/` followed by atomic rename.
 3. Leave every failed processing snapshot unchanged so the next gate can retry it. Do not update `lastSummaryTs` after a failed wiki or state write.
-4. Remove `.superharness/learn-summarizer.lock` in a final cleanup step, including when no learning qualified or an error occurs.
+4. Verify the lock owner still matches, then remove `.superharness/learn-summarizer.lock` in final cleanup. No other owner can replace it while the strict lock path exists. Run this cleanup when no learning qualified or an error occurs.
 5. Do not commit and do not message the user.

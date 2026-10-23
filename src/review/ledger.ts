@@ -143,6 +143,8 @@ export function hashReviewContext(context: ReviewContext): string {
 		hash.update("\0");
 	}
 	hash.update(context.originalRequirementSummary ?? "");
+	hash.update("\0");
+	hash.update(context.gitDiff ?? "");
 	return hash.digest("hex");
 }
 

@@ -6,6 +6,7 @@
   *
   - 输出格式：返回包含目标文件、材料绝对路径和原始需求摘要的 ReviewContext。
 */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
@@ -18,7 +19,7 @@ export interface BuildReviewContextRequest {
 }
 
 export interface ReviewMaterial {
-	role: "prd" | "plan" | "contract" | "project-spec";
+	role: "task" | "prd" | "plan" | "contract" | "project-spec";
 	path: string;
 }
 
@@ -27,6 +28,7 @@ export interface ReviewContext {
 	targetPath: string;
 	materials: ReviewMaterial[];
 	originalRequirementSummary?: string;
+	gitDiff?: string;
 }
 
 function isWithin(parent: string, child: string): boolean {
@@ -70,7 +72,9 @@ function inferProjectRoot(taskDir: string): string {
 }
 
 function readProjectSpecIndexes(projectRoot: string): ReviewMaterial[] {
-	const specRoot = realpathSync(join(projectRoot, ".superharness", "spec"));
+	const specPath = join(projectRoot, ".superharness", "spec");
+	if (!existsSync(specPath)) return [];
+	const specRoot = realpathSync(specPath);
 	return readdirSync(specRoot, { withFileTypes: true })
 		.filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
 		.map((entry) => join(specRoot, entry.name, "index.md"))
@@ -98,6 +102,44 @@ export function buildReviewContext(
 	const tasksRoot = realpathSync(join(projectRoot, ".superharness", "tasks"));
 	if (!isWithin(tasksRoot, taskDir) || dirname(taskDir) !== tasksRoot) {
 		throw new Error("Review task directory must be under .superharness/tasks");
+	}
+	const taskPath = existsSync(join(taskDir, "task.json"))
+		? readTaskMaterial(taskDir, "task.json")
+		: undefined;
+	const task = taskPath
+		? (JSON.parse(readFileSync(taskPath, "utf-8")) as {
+				schema_version?: number;
+			})
+		: {};
+	if (task.schema_version === 3 && taskPath) {
+		const planPath = existsSync(join(taskDir, "plan.md"))
+			? readTaskMaterial(taskDir, "plan.md")
+			: undefined;
+		if (request.target === "plan" && !planPath) {
+			throw new Error("schema v3 plan review requires plan.md");
+		}
+		let gitDiff = "";
+		try {
+			gitDiff = String(
+				execFileSync("git", ["diff", "HEAD", "--binary", "--no-ext-diff"], {
+					cwd: projectRoot,
+					encoding: "utf-8",
+					stdio: ["ignore", "pipe", "ignore"],
+				}),
+			);
+		} catch {
+			// Empty diff remains explicit evidence when Git is unavailable.
+		}
+		return {
+			target: request.target,
+			targetPath: planPath ?? taskPath,
+			materials: [
+				{ role: "task", path: taskPath },
+				...(planPath ? [{ role: "plan" as const, path: planPath }] : []),
+				...readProjectSpecIndexes(projectRoot),
+			],
+			gitDiff,
+		};
 	}
 	const prdPath = readTaskMaterial(taskDir, "prd.md");
 	const contractPath = readTaskMaterial(taskDir, "contract.md");

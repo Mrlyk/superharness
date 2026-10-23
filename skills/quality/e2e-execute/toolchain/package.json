@@ -1,0 +1,10 @@
+{
+  "name": "superharness-e2e-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@playwright/cli": "0.1.19",
+    "@playwright/test": "1.63.0"
+  }
+}

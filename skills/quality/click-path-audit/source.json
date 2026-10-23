@@ -1,0 +1,12 @@
+{
+	"repository": "https://github.com/affaan-m/ECC",
+	"revision": "cc91c24f9a35dc79811f2326b6cbf4a74739009a",
+	"source": "skills/click-path-audit/SKILL.md",
+	"sha256": "662fc5d02483bcd8ff799d6d3109a38da673182341cfc14445e9076fcd920162",
+	"license": "MIT",
+	"adaptations": [
+		"Superharness capability metadata and tool entry",
+		"Unavailable upstream integration references",
+		"Plain status labels and document separators"
+	]
+}

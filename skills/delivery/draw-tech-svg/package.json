@@ -1,0 +1,15 @@
+{
+  "name": "superharness-draw-tech-svg-scripts",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "@resvg/resvg-js": "2.6.2",
+    "gifenc": "1.0.3",
+    "fontkit": "2.0.4"
+  }
+}

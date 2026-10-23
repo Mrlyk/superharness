@@ -3,397 +3,164 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>开发者报告 — {{TASK_TITLE}}</title>
+<title>{{REPORT_TITLE}} · 开发者交接</title>
 <style>
-	:root {
-		--sh-primary: #1d63ff;
-		--sh-primary-weak: #eef3ff;
-		--sh-text: #1f2329;
-		--sh-muted: #646a73;
-		--sh-border: #e5e8ec;
-		--sh-bg: #ffffff;
-		--sh-risk: #d93026;
-		--sh-risk-weak: #fdf1f0;
-	}
-	* { margin: 0; padding: 0; box-sizing: border-box; }
-	html { scroll-behavior: smooth; }
-	section { scroll-margin-top: 76px; }
-	body {
-		font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
-		color: var(--sh-text);
-		background: var(--sh-bg);
-		line-height: 1.7;
-		font-size: 14px;
-	}
-	.page { max-width: 960px; margin: 0 auto; padding: 28px 24px 80px; }
-
-	/* 吸顶头部：标题 + 元信息 + 章节索引合一 */
-	.topbar {
-		position: sticky; top: 0; z-index: 20;
-		background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(6px);
-		border-bottom: 1px solid var(--sh-border);
-	}
-	.topbar-inner { max-width: 960px; margin: 0 auto; padding: 8px 24px 7px; }
-	.t-row { display: flex; align-items: center; gap: 8px; }
-	.topbar .t-title { flex: 0 1 auto; min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.topbar .t-badge { flex: none; font-size: 11px; color: var(--sh-primary); background: var(--sh-primary-weak); border-radius: 3px; padding: 0 6px; }
-	.report-meta { color: var(--sh-muted); font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.report-meta span + span::before { content: "·"; margin: 0 6px; color: var(--sh-border); }
-	.report-meta code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11px; }
-	.topbar nav { margin-left: auto; flex: none; display: flex; gap: 2px; white-space: nowrap; }
-	.topbar nav a { font-size: 12px; color: var(--sh-muted); text-decoration: none; padding: 3px 10px; border-radius: 4px; }
-	.topbar nav a:hover { color: var(--sh-primary); }
-	.topbar nav a.active { color: var(--sh-primary); background: var(--sh-primary-weak); font-weight: 500; }
-
-	/* 章节 */
-	section { margin-bottom: 44px; }
-	h2 {
-		font-size: 17px; font-weight: 600; margin-bottom: 16px;
-		padding-left: 10px; border-left: 3px solid var(--sh-primary);
-		line-height: 1.3;
-	}
-	h3 { font-size: 14px; font-weight: 600; margin: 20px 0 10px; }
-	p { margin-bottom: 10px; }
-	.muted { color: var(--sh-muted); font-size: 13px; }
-
-	/* 总览：时长进度条 */
-	.duration-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-	.duration-total { flex: none; }
-	.duration-total .num { font-size: 26px; font-weight: 600; color: var(--sh-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.duration-total .num small { font-size: 13px; font-weight: 400; color: var(--sh-muted); margin: 0 1px; }
-	.duration-total .label { font-size: 12px; color: var(--sh-muted); }
-	.phase-bar-wrap { flex: 1; min-width: 0; }
-	.phase-bar { display: flex; height: 30px; border-radius: 5px; overflow: hidden; }
-	.phase-bar .seg { display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; color: #fff; font-size: 12px; }
-	.seg-plan { background: #7ea6ff; }
-	.seg-impl { background: var(--sh-primary); }
-	.seg-check { background: #123f99; }
-	.seg-qa { background: #0f2f73; }
-	.phase-legend { font-size: 12px; color: var(--sh-muted); margin-top: 6px; }
-	.phase-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; font-style: normal; }
-
-	/* 代码增删配色 */
-	.plus { color: #1a7f37; }
-	.minus { color: var(--sh-risk); }
-	.diff-bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 8px; }
-	.diff-bar .add { background: #1a7f37; }
-	.diff-bar .del { background: var(--sh-risk); }
-
-	/* 总览指标卡片 */
-	.metric-grid {
-		display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
-	}
-	.metric-card {
-		border: 1px solid var(--sh-border); border-radius: 6px; padding: 14px 16px;
-	}
-	.metric-card .num { font-size: 22px; font-weight: 600; color: var(--sh-primary); font-variant-numeric: tabular-nums; }
-	.metric-card .num small { font-size: 12px; font-weight: 400; color: var(--sh-muted); margin-left: 2px; }
-	.metric-card .label { font-size: 12px; color: var(--sh-muted); margin-top: 2px; }
-	.metric-card .sub { font-size: 11px; color: var(--sh-muted); margin-top: 6px; border-top: 1px dashed var(--sh-border); padding-top: 6px; }
-	.metric-card.na .num { color: var(--sh-muted); font-size: 16px; line-height: 30px; }
-
-	/* 表格 */
-	table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
-	th {
-		text-align: left; font-weight: 500; color: var(--sh-muted);
-		background: #f7f8fa; padding: 8px 12px; border-bottom: 1px solid var(--sh-border);
-		white-space: nowrap;
-	}
-	td { padding: 9px 12px; border-bottom: 1px solid var(--sh-border); vertical-align: top; }
-	td code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px; color: var(--sh-muted); }
-	tr.risk-row td { background: var(--sh-risk-weak); }
-	tr.risk-row td:first-child { border-left: 3px solid var(--sh-risk); }
-	.tag-risk {
-		display: inline-block; font-size: 11px; color: var(--sh-risk);
-		border: 1px solid var(--sh-risk); border-radius: 3px; padding: 0 6px; margin-right: 6px;
-	}
-
-	/* 涉及文件清单 */
-	.file-list { list-style: none; border: 1px solid var(--sh-border); border-radius: 6px; margin: 12px 0 4px; font-size: 12.5px; }
-	.file-list li { display: flex; gap: 12px; align-items: baseline; padding: 7px 14px; border-bottom: 1px solid var(--sh-border); }
-	.file-list li:last-child { border-bottom: none; }
-	.file-list .path { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px; flex: none; }
-	.file-list .lines { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.file-list .what { color: var(--sh-muted); }
-
-	/* 图 */
-	figure { margin: 18px 0 22px; }
-	figure .mermaid { display: flex; justify-content: center; background: #fafbfc; border: 1px solid var(--sh-border); border-radius: 6px; padding: 16px; overflow-x: auto; }
-	figcaption { font-size: 12px; color: var(--sh-muted); margin-top: 8px; text-align: center; }
-
-	/* 高风险：象限矩阵 + 风险卡 */
-	.risk-layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
-	.risk-matrix-wrap { position: sticky; top: 16px; }
-	.risk-matrix {
-		position: relative; aspect-ratio: 1; border: 1px solid var(--sh-border); border-radius: 6px;
-		background:
-			linear-gradient(to right, transparent 49.8%, var(--sh-border) 49.8%, var(--sh-border) 50.2%, transparent 50.2%),
-			linear-gradient(to bottom, transparent 49.8%, var(--sh-border) 49.8%, var(--sh-border) 50.2%, transparent 50.2%),
-			linear-gradient(135deg, #fafbfc 0%, #fdf6f0 55%, var(--sh-risk-weak) 100%);
-	}
-	.risk-matrix .quad-hint { position: absolute; top: 6px; right: 8px; font-size: 10px; color: var(--sh-risk); opacity: 0.75; }
-	.risk-dot {
-		position: absolute; width: 26px; height: 26px; margin: 0; border-radius: 50%;
-		background: var(--sh-risk); color: #fff; font-size: 11px; font-weight: 600;
-		display: grid; place-items: center; transform: translate(-50%, 50%);
-		text-decoration: none; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--sh-risk);
-	}
-	.risk-dot.mid { background: #d97b06; box-shadow: 0 0 0 1px #d97b06; }
-	.axis-x, .axis-y { position: absolute; font-size: 11px; color: var(--sh-muted); }
-	.axis-x { bottom: -20px; left: 0; right: 0; display: flex; justify-content: space-between; }
-	.axis-x .axis-name { color: var(--sh-text); }
-	.axis-y { top: 0; bottom: 0; left: -22px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
-	.axis-y .axis-name { color: var(--sh-text); writing-mode: vertical-rl; letter-spacing: 2px; }
-	.matrix-note { margin-top: 30px; font-size: 11px; color: var(--sh-muted); }
-	.risk-block {
-		border: 1px solid var(--sh-border); border-left: 3px solid var(--sh-risk);
-		border-radius: 6px; padding: 14px 18px; margin-bottom: 12px;
-	}
-	.risk-block h3 { margin: 0 0 6px; color: var(--sh-risk); font-size: 14px; }
-	.risk-block h3 .risk-id { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--sh-risk); color: #fff; font-size: 11px; vertical-align: -4px; }
-	.risk-badges { float: right; font-size: 11px; color: var(--sh-muted); }
-	.risk-badges b { font-weight: 500; color: var(--sh-risk); }
-	.risk-block dl { display: grid; grid-template-columns: 68px 1fr; row-gap: 4px; font-size: 13px; }
-	.risk-block dt { color: var(--sh-muted); }
-
-	/* 自测：进度环 + 可勾选清单 */
-	.test-layout { display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: start; }
-	.progress-panel { position: sticky; top: 16px; border: 1px solid var(--sh-border); border-radius: 6px; padding: 18px 14px; text-align: center; }
-	.ring { --p: 0; position: relative; width: 110px; height: 110px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--sh-primary) calc(var(--p) * 1%), #e8edf5 0); }
-	.ring::before { content: ""; position: absolute; inset: 10px; background: var(--sh-bg); border-radius: 50%; }
-	.ring strong { position: relative; font-size: 22px; font-variant-numeric: tabular-nums; }
-	.progress-panel .meta { font-size: 12px; color: var(--sh-muted); }
-	.progress-panel .hint { font-size: 11px; color: var(--sh-muted); margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--sh-border); }
-	.check-cell { width: 30px; text-align: center; }
-	.test-check { accent-color: var(--sh-primary); width: 15px; height: 15px; }
-	tr.done td { color: var(--sh-muted); }
-	tr.done td:not(.check-cell) { text-decoration: line-through; text-decoration-color: var(--sh-border); }
-	tr.risk-row.done td { background: #fdf7f6; }
-
-	@media (max-width: 720px) {
-		.t-row { flex-wrap: wrap; }
-		.topbar nav { margin-left: 0; width: 100%; overflow-x: auto; }
-		.metric-grid { grid-template-columns: repeat(2, 1fr); }
-		.risk-layout, .test-layout { grid-template-columns: 1fr; }
-		.risk-matrix-wrap, .progress-panel { position: relative; top: 0; }
-	}
-	@media print { .page { padding: 0; } .topbar { display: none; } .risk-matrix-wrap, .progress-panel { position: relative; } }
+:root { --blue:#1d63ff; --ink:#182337; --muted:#637086; --line:#dfe5ee; --paper:#fff; --soft:#f3f6fc; --red:#b63d31; --green:#23764b; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; color:var(--ink); background:var(--paper); font:14px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+a { color:var(--blue); text-underline-offset:3px; }
+.topbar { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.97); border-bottom:1px solid var(--line); }
+.topbar-inner, main { max-width:1080px; margin:auto; padding:18px 32px; }
+.title-row { display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+h1 { font-size:18px; margin:0; letter-spacing:.02em; }
+.report-meta { font-size:12px; color:var(--muted); margin-top:6px; overflow-wrap:anywhere; }
+nav { display:flex; gap:16px; flex-wrap:wrap; }
+nav a { font-size:12px; text-decoration:none; color:var(--muted); }
+nav a.active { color:var(--blue); }
+main { padding-top:30px; padding-bottom:80px; }
+section { margin-bottom:48px; scroll-margin-top:130px; }
+h2 { font-size:21px; line-height:1.4; margin:0 0 18px; }
+h2 .section-no { color:var(--blue); font:12px/1.4 Menlo,monospace; margin-right:12px; }
+h3 { font-size:16px; margin:0 0 10px; }
+p { margin:0 0 12px; }
+.lead { font-size:16px; max-width:850px; }
+.muted, .note { color:var(--muted); font-size:12px; }
+.note { padding:12px 15px; background:var(--soft); border-left:2px solid var(--blue); }
+.metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0; }
+.metric-card { border:1px solid var(--line); border-radius:8px; padding:16px 18px; }
+.metric-card .num { color:var(--blue); font-size:28px; line-height:1.4; font-variant-numeric:tabular-nums; }
+.metric-card small { font-size:12px; color:var(--muted); margin-left:5px; }
+.metric-card .label { font-size:12px; color:var(--muted); margin-top:4px; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; margin:12px 0; }
+th { text-align:left; color:var(--muted); font-weight:500; background:var(--soft); }
+th, td { padding:12px 14px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+code, pre { font-family:"SFMono-Regular",Consolas,Menlo,monospace; }
+code { font-size:12px; overflow-wrap:anywhere; }
+pre { font-size:12px; line-height:1.85; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.plus { color:var(--green); }
+.minus { color:var(--red); }
+.intent { border-top:1px solid var(--line); padding:24px 0 6px; }
+.intent:first-of-type { border-top:0; padding-top:0; }
+.comparison { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; }
+.before, .after { padding:18px; border:1px solid var(--line); border-radius:6px; }
+.before { background:#fafbfc; }
+.after { background:#f4f7ff; border-color:#cbdcff; }
+.eyebrow { display:block; color:var(--muted); font-size:11px; letter-spacing:.08em; margin-bottom:8px; }
+.file-list { padding:0; list-style:none; color:var(--muted); font-size:12px; }
+.file-list li { margin:6px 0; overflow-wrap:anywhere; }
+details { margin:12px 0; }
+summary { cursor:pointer; color:var(--blue); font-size:12px; }
+.risk-block { border:1px solid var(--line); border-left:3px solid var(--red); padding:18px 22px; border-radius:6px; margin:14px 0; scroll-margin-top:130px; }
+.risk-block h3 { color:var(--red); }
+.risk-status { display:inline-block; font-size:11px; color:var(--muted); margin-right:10px; }
+dl { display:grid; grid-template-columns:105px 1fr; gap:7px 16px; margin:12px 0 0; font-size:13px; }
+dt { color:var(--muted); }
+dd { margin:0; overflow-wrap:anywhere; }
+.progress { display:flex; gap:14px; align-items:center; padding:12px 16px; border:1px solid var(--line); border-radius:6px; margin-bottom:16px; }
+progress { flex:1; min-width:60px; accent-color:var(--blue); height:8px; }
+#selftest-meta { font-size:12px; white-space:nowrap; }
+.selftest-table { table-layout:fixed; }
+.selftest-table th:nth-child(1) { width:19%; }
+.selftest-table th:nth-child(2) { width:21%; }
+.selftest-table tr { scroll-margin-top:130px; }
+.selftest-table label { display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
+.test-check { flex:none; margin-top:6px; accent-color:var(--blue); width:15px; height:15px; }
+.expected { display:block; margin-top:5px; color:var(--muted); }
+.risk-row td { background:#fffaf5; }
+.done td { background:#f2f8f4; }
+.tag { display:inline-block; padding:0 6px; font-size:11px; border:1px solid currentColor; border-radius:3px; margin-bottom:4px; color:var(--red); }
+:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+@media(max-width:680px) {
+ section, .risk-block, .selftest-table tr { scroll-margin-top:190px; }
+ .topbar-inner,main { padding-left:18px; padding-right:18px; }
+ h1 { font-size:16px; } nav { gap:14px; } .title-row { gap:8px; }
+ .comparison { grid-template-columns:1fr; } .metric-grid { grid-template-columns:1fr 1fr; }
+ .metric-card { padding:12px; } .metric-card .num { font-size:24px; }
+ .selftest-table { min-width:620px; } th,td { padding:10px; }
+ dl { grid-template-columns:1fr; gap:3px; } dd { margin-bottom:8px; }
+ .risk-block { padding:16px; }
+}
+@media print { .topbar { position:static; } nav { display:none; } section { break-inside:auto; } .risk-block,.comparison { break-inside:avoid; } }
 </style>
 </head>
 <body>
-
-<!-- SLOT: header — 吸顶头部（页面唯一头部）：标题 + 徽标 + 元信息一行灰字 + 五个章节锚点 -->
-<div class="topbar">
-	<div class="topbar-inner">
-		<div class="t-row">
-			<span class="t-title">{{TASK_TITLE}}</span><span class="t-badge">开发者报告</span>
-			<nav id="topnav">
-				<a href="#overview">总览</a>
-				<a href="#scope">修改范围</a>
-				<a href="#focus">重点关注</a>
-				<a href="#risks">高风险</a>
-				<a href="#selftest">自测清单</a>
-			</nav>
-		</div>
-		<div class="report-meta">
-			<span>任务 <code>{{TASK_ID}}</code></span>
-			<span>profile: {{PROFILE}}</span>
-			<span>分支 <code>{{BRANCH}}</code></span>
-			<span><code>{{BASE_SHA_SHORT}}..{{HEAD_SHA_SHORT}}</code></span>
-			<span>生成于 {{GENERATED_AT}}</span>
-		</div>
-	</div>
-</div>
-
-<div class="page">
-
-	<!-- SLOT: overview — 总活跃时长 + 单条阶段进度条 + 四张指标卡片，数字全部来自 collect-metrics.mjs 输出，null 显示"不可用" -->
-	<section id="overview">
-		<h2>总览</h2>
-		<div class="duration-row">
-			<div class="duration-total">
-				<div class="num">{{ACTIVE_HOURS}}<small>时</small>{{ACTIVE_MINUTES_REMAINDER}}<small>分</small></div>
-				<div class="label">总活跃时长</div>
-			</div>
-			<div class="phase-bar-wrap">
-				<div class="phase-bar">
-					<div class="seg seg-plan" style="width:{{PLAN_PERCENT}}%"><span>计划 {{PLAN_PERCENT}}%</span></div>
-					<div class="seg seg-impl" style="width:{{IMPL_PERCENT}}%"><span>实现 {{IMPL_PERCENT}}%</span></div>
-					<div class="seg seg-check" style="width:{{CHECK_PERCENT}}%"><span>审查 {{CHECK_PERCENT}}%</span></div>
-					<!-- qa 段仅在 phase_minutes.qa > 0 时追加 -->
-					<div class="seg seg-qa" style="width:{{QA_PERCENT}}%"><span>QA {{QA_PERCENT}}%</span></div>
-				</div>
-				<div class="phase-legend">
-					<i class="seg-plan"></i>计划 {{PLAN_MINUTES_LABEL}} ({{PLAN_PERCENT}}%)　<i class="seg-impl"></i>实现 {{IMPL_MINUTES_LABEL}} ({{IMPL_PERCENT}}%)　<i class="seg-check"></i>审查 {{CHECK_MINUTES_LABEL}} ({{CHECK_PERCENT}}%)　·　口径：相邻事件间隔 ≤30 分钟累计
-				</div>
-			</div>
-		</div>
-		<div class="metric-grid">
-			<div class="metric-card">
-				<div class="num"><span class="plus">+{{INSERTIONS}}</span> <span class="minus">-{{DELETIONS}}</span></div>
-				<div class="label">代码行数（新增 / 删除）</div>
-				<div class="diff-bar"><span class="add" style="width:{{ADD_RATIO}}%"></span><span class="del" style="width:{{DEL_RATIO}}%"></span></div>
-				<div class="sub">变更文件 {{FILES_CHANGED}} 个</div>
-			</div>
-			<div class="metric-card">
-				<div class="num">{{TASK_ITEMS}}</div>
-				<div class="label">Task 数</div>
-				<div class="sub">commit {{COMMITS}} 个</div>
-			</div>
-			<div class="metric-card">
-				<div class="num">{{CLARIFICATIONS}}</div>
-				<div class="label">用户澄清次数</div>
-				<div class="sub">计划阶段的用户消息数</div>
-			</div>
-			<div class="metric-card">
-				<div class="num">{{REWORK_TOTAL}}</div>
-				<div class="label">返工修改次数</div>
-				<div class="sub">用户纠偏 {{REWORK_USER_REQUESTED}} · 审查/QA 回环 {{REWORK_REVIEW_QA}}</div>
-			</div>
-		</div>
-	</section>
-
-	<!-- SLOT: scope — 一句话背景 + task 表格 + 每个重点修改的 mermaid 图与涉及文件清单；机械性 task 免图并写一句原因 -->
-	<section id="scope">
-		<h2>修改范围</h2>
-		<p>{{SCOPE_BACKGROUND}}</p>
-
-		<table>
-			<thead><tr><th>Task</th><th>时长</th><th>行数</th><th>涉及文件</th><th>commit</th></tr></thead>
-			<tbody>
-				<!-- 每个 task item 一行；active_minutes 为 null 时时长列显示"不可用" -->
-				<tr><td>{{TASK_ITEM_LABEL}}</td><td>{{TASK_ITEM_DURATION}}</td><td><span class="plus">+{{TASK_ITEM_INSERTIONS}}</span> <span class="minus">-{{TASK_ITEM_DELETIONS}}</span></td><td>{{TASK_ITEM_FILES_SUMMARY}}</td><td><code>{{TASK_ITEM_COMMIT_SHORT}}</code></td></tr>
-			</tbody>
-		</table>
-
-		<!-- 每个重点修改重复一份：标题 + 两三句说明 + mermaid 图（流程/架构/时序按改动形态选择）+ 涉及文件清单 -->
-		<h3>重点修改：{{FOCUS_CHANGE_TITLE}}</h3>
-		<p>{{FOCUS_CHANGE_SUMMARY}}</p>
-		<figure>
-			<pre class="mermaid">
-{{MERMAID_DIAGRAM}}
-			</pre>
-			<figcaption>{{MERMAID_CAPTION}}</figcaption>
-		</figure>
-		<ul class="file-list">
-			<li><span class="path">{{FILE_PATH}}</span><span class="lines"><span class="plus">+{{FILE_INSERTIONS}}</span> <span class="minus">-{{FILE_DELETIONS}}</span></span><span class="what">{{FILE_WHAT}}</span></li>
-		</ul>
-
-		<!-- 机械性改动免图，写一句原因 -->
-		<p class="muted">{{MECHANICAL_CHANGE_NOTE}}</p>
-	</section>
-
-	<!-- SLOT: focus — 开发要盯的模块/功能点及原因 -->
-	<section id="focus">
-		<h2>重点关注</h2>
-		<table>
-			<thead><tr><th>模块</th><th>功能点</th><th>为什么要关注</th></tr></thead>
-			<tbody>
-				<tr><td>{{FOCUS_MODULE}}</td><td>{{FOCUS_POINT}}</td><td>{{FOCUS_REASON}}</td></tr>
-			</tbody>
-		</table>
-	</section>
-
-	<!-- SLOT: risks — 左侧象限矩阵（X=影响范围，Y=发生可能性，低/中/高 → 17%/50%/83%），右侧每个高风险一张 risk-block；
-	     矩阵点与卡片一一对应：点 href 锚到卡片 id，点数必须等于卡片数；可能性与影响任一为"高"用红点，其余用橙点(mid) -->
-	<section id="risks">
-		<h2>高风险模块</h2>
-		<div class="risk-layout">
-			<div class="risk-matrix-wrap">
-				<div class="risk-matrix">
-					<span class="quad-hint">优先验证</span>
-					<!-- 每个风险一个点：left=影响范围坐标，bottom=发生可能性坐标 -->
-					<a class="risk-dot" href="#risk-r1" title="{{RISK_TITLE}}" style="left:{{IMPACT_PERCENT}}%; bottom:{{LIKELIHOOD_PERCENT}}%">R1</a>
-					<div class="axis-x"><span>低</span><span class="axis-name">影响范围 →</span><span>高</span></div>
-					<div class="axis-y"><span>高</span><span class="axis-name">发生可能性</span><span>低</span></div>
-				</div>
-				<p class="matrix-note">右上象限 = 高可能 × 大影响，优先自测验证。</p>
-			</div>
-			<div class="risk-list">
-				<!-- 每个高风险模块一张卡：id 与矩阵点锚一致 -->
-				<div class="risk-block" id="risk-r1">
-					<h3><span class="risk-id">R1</span>{{RISK_TITLE}}<span class="risk-badges">可能性 <b>{{LIKELIHOOD_LABEL}}</b> · 影响 <b>{{IMPACT_LABEL}}</b></span></h3>
-					<dl>
-						<dt>风险点</dt><dd>{{RISK_POINT}}</dd>
-						<dt>影响面</dt><dd>{{RISK_SCOPE}}</dd>
-						<dt>验证方式</dt><dd>{{RISK_VERIFICATION}}</dd>
-					</dl>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<!-- SLOT: selftest — 左侧进度环（勾选状态存 localStorage，key 含 task-id），右侧可勾选清单；
-	     每行一个 checkbox，data-id 用 tc1..tcN 稳定编号；高风险项置顶标红（risk-row）并在自测点后标注对应风险锚 -->
-	<section id="selftest">
-		<h2>推荐自测清单</h2>
-		<div class="test-layout">
-			<aside class="progress-panel">
-				<div class="ring" id="selftest-ring"><strong id="selftest-pct">0%</strong></div>
-				<div class="meta" id="selftest-meta">0 / 0 已完成</div>
-				<div class="hint">勾选状态保存在当前浏览器；高风险项全过后再进入交付动作。</div>
-			</aside>
-			<table>
-				<thead><tr><th class="check-cell"></th><th>模块</th><th>自测点</th><th>操作</th><th>预期</th></tr></thead>
-				<tbody>
-					<tr class="risk-row"><td class="check-cell"><input type="checkbox" class="test-check" data-id="tc1"></td><td><span class="tag-risk">高风险</span>{{SELFTEST_MODULE}}</td><td>{{SELFTEST_POINT}}（对应 <a href="#risk-r1">R1</a>）</td><td>{{SELFTEST_ACTION}}</td><td>{{SELFTEST_EXPECTED}}</td></tr>
-					<tr><td class="check-cell"><input type="checkbox" class="test-check" data-id="tc2"></td><td>{{SELFTEST_MODULE}}</td><td>{{SELFTEST_POINT}}</td><td>{{SELFTEST_ACTION}}</td><td>{{SELFTEST_EXPECTED}}</td></tr>
-				</tbody>
-			</table>
-		</div>
-	</section>
-
-</div>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="title-row"><h1>{{REPORT_TITLE}}</h1><nav id="topnav" aria-label="报告章节">
+   <a href="#overview">使用情况</a><a href="#intent">改动意图</a><a href="#risks">风险</a><a href="#selftest">推荐自测</a>
+  </nav></div>
+  <div class="report-meta">{{REPORT_META}}</div>
+ </div>
+</header>
+<main>
+ <section id="overview">
+  <h2><span class="section-no">01</span>使用情况</h2>
+  <p class="lead">{{REPORT_SUMMARY}}</p>
+  <!-- 顶部仅展示时间跨度、记录覆盖的活跃时长、已记录返工及变更文件数；技能使用情况只在下方明细表展示。null 删除数字卡，保留说明。 -->
+  <div class="metric-grid">{{METRIC_CARDS}}</div>
+  <p class="note">{{METRIC_SCOPE_AND_GAPS}}</p>
+  <!-- 有调用明细才保留表格；无证据时用说明替换。 -->
+  <table><thead><tr><th>技能</th><th>已记录调用次数</th></tr></thead><tbody>{{SKILL_ROWS}}</tbody></table>
+ </section>
+ <section id="intent">
+  <h2><span class="section-no">02</span>改动意图</h2>
+  <!-- show-me-the-code 返回的片段嵌入这里；按需使用 .intent / .comparison / .before / .after / .file-list，不另起页面。 -->
+  {{SHOW_ME_THE_CODE_CONTENT}}
+ </section>
+ <section id="risks">
+  <h2><span class="section-no">03</span>风险</h2>
+  <!-- 按实际风险重复；无具体风险时替换为已检查范围及证据缺口说明。 -->
+  <article class="risk-block" id="risk-r1">
+   <h3><span class="risk-status">{{RISK_STATUS}}</span>{{RISK_TITLE}}</h3>
+   <dl><dt>什么时候发生</dt><dd>{{RISK_TRIGGER}}</dd>
+    <dt>会有什么影响</dt><dd>{{RISK_IMPACT}}</dd>
+    <dt>依据与现状</dt><dd>{{RISK_EVIDENCE}}</dd>
+    <dt>怎样验证</dt><dd><a href="#test-tc1">{{RISK_TEST_ACTION_EXPECTED}}</a></dd></dl>
+  </article>
+ </section>
+ <section id="selftest">
+  <h2><span class="section-no">04</span>推荐自测清单</h2>
+  <p class="muted">以下为推荐人工自测，勾选状态保存在当前浏览器。</p>
+  <div class="progress"><span id="selftest-meta" aria-live="polite">待自测</span><progress id="selftest-progress" max="100" value="0" aria-label="自测完成进度"></progress></div>
+  <div class="table-wrap"><table class="selftest-table">
+   <thead><tr><th scope="col">页面/模块</th><th scope="col">功能点</th><th scope="col">自测内容</th></tr></thead>
+   <tbody>
+    <!-- 每行一项，风险关联项在前；checkbox id/data-id 唯一，初始不勾选。 -->
+    <tr class="risk-row" id="test-tc1"><td>{{SELFTEST_MODULE}}</td><td><a class="tag" href="#risk-r1">风险关联</a><br>{{SELFTEST_FEATURE}}</td><td><label for="tc1"><input id="tc1" type="checkbox" class="test-check" data-id="tc1"><span>{{SELFTEST_ACTION}}<span class="expected">预期：{{SELFTEST_EXPECTED}}</span></span></label></td></tr>
+   </tbody>
+  </table></div>
+ </section>
+</main>
 <script>
-	mermaid.initialize({ startOnLoad: true, theme: "neutral", themeVariables: { primaryColor: "#eef3ff", primaryBorderColor: "#1d63ff", lineColor: "#646a73" } });
-</script>
-<script>
-	// 自测进度：勾选状态按任务持久化在 localStorage，进度环纯 CSS conic-gradient
-	(function () {
-		var KEY = "to-coder-selftest-{{TASK_ID}}";
-		var checks = Array.prototype.slice.call(document.querySelectorAll(".test-check"));
-		if (checks.length === 0) return;
-		var saved = [];
-		try { saved = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { saved = []; }
-		function refresh(persist) {
-			var done = checks.filter(function (c) { return c.checked; });
-			checks.forEach(function (c) { c.closest("tr").classList.toggle("done", c.checked); });
-			var pct = Math.round((done.length / checks.length) * 100);
-			document.getElementById("selftest-pct").textContent = pct + "%";
-			document.getElementById("selftest-meta").textContent = done.length + " / " + checks.length + " 已完成";
-			document.getElementById("selftest-ring").style.setProperty("--p", pct);
-			if (persist) {
-				try { localStorage.setItem(KEY, JSON.stringify(done.map(function (c) { return c.dataset.id; }))); } catch (e) {}
-			}
-		}
-		checks.forEach(function (c) {
-			c.checked = saved.indexOf(c.dataset.id) !== -1;
-			c.addEventListener("change", function () { refresh(true); });
-		});
-		refresh(false);
-	})();
-</script>
-<script>
-	// 吸顶导航当前章节高亮：取视口上沿之上最近的 section
-	(function () {
-		var links = Array.prototype.slice.call(document.querySelectorAll("#topnav a"));
-		var sections = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
-		if (links.length === 0) return;
-		var ticking = false;
-		function highlight() {
-			ticking = false;
-			var current = 0;
-			for (var i = 0; i < sections.length; i++) {
-				if (sections[i] && sections[i].getBoundingClientRect().top <= 80) current = i;
-			}
-			links.forEach(function (a, i) { a.classList.toggle("active", i === current); });
-		}
-		window.addEventListener("scroll", function () {
-			if (!ticking) { ticking = true; requestAnimationFrame(highlight); }
-		}, { passive: true });
-		highlight();
-	})();
+(function () {
+ // KEY 包含报告范围及清单内容身份；用例改变时更新身份，避免旧勾选迁移到新用例。
+ var KEY = "to-coder-selftest-{{REPORT_KEY}}";
+ var checks = Array.from(document.querySelectorAll(".test-check"));
+ if (!checks.length) return;
+ var saved = [];
+ try { var value = JSON.parse(localStorage.getItem(KEY) || "[]"); if (Array.isArray(value)) saved = value; } catch (_) {}
+ function refresh(persist) {
+  var done = checks.filter(function (check) { return check.checked; });
+  checks.forEach(function (check) { check.closest("tr").classList.toggle("done", check.checked); });
+  document.getElementById("selftest-meta").textContent = done.length + " / " + checks.length + " 已完成";
+  document.getElementById("selftest-progress").value = Math.round(done.length / checks.length * 100);
+  if (persist) { try { localStorage.setItem(KEY, JSON.stringify(done.map(function (check) { return check.dataset.id; }))); } catch (_) {} }
+ }
+ checks.forEach(function (check) { check.checked = saved.includes(check.dataset.id); check.addEventListener("change", function () { refresh(true); }); });
+ refresh(false);
+})();
+(function () {
+ var links = Array.from(document.querySelectorAll("#topnav a"));
+ function highlight() {
+  var active = links[0];
+  links.forEach(function (link) { var section = document.querySelector(link.getAttribute("href")); if (section && section.getBoundingClientRect().top <= 140) active = link; });
+  links.forEach(function (link) { link.classList.toggle("active", link === active); });
+ }
+ window.addEventListener("scroll", highlight, { passive:true });
+ highlight();
+})();
 </script>
 </body>
 </html>

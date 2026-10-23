@@ -9,19 +9,25 @@ export function createPlatformPackage(
 	root: string,
 	options: PlatformPackageOptions = {},
 ): string {
-	const skillDir = join(root, "skills", "implement", "go");
+	mkdirSync(root, { recursive: true });
+	writeFileSync(
+		join(root, "package.json"),
+		JSON.stringify({ version: "4.0.0" }),
+	);
+	const skillDir = join(root, "skills", "implement", "fixture-skill");
 	const hooksDir = join(root, "dist", "hooks");
 	mkdirSync(skillDir, { recursive: true });
 	mkdirSync(hooksDir, { recursive: true });
 	writeFileSync(
 		join(skillDir, "SKILL.md"),
-		"---\nname: go\ndescription: fixture\n---\nfixture\n",
+		"---\nname: fixture-skill\ndescription: fixture\n---\nfixture\n",
 	);
 	for (const hook of [
 		"session-start.js",
 		"user-prompt-submit.js",
 		"qoder-user-prompt-submit.js",
 		"telemetry-stop.js",
+		"skill-invocation.js",
 	]) {
 		writeFileSync(
 			join(hooksDir, hook),

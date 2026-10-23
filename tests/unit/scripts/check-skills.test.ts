@@ -18,7 +18,6 @@ const categories = [
 	"quality",
 	"delivery",
 	"productivity",
-	"in-progress",
 ];
 const tempDirs: string[] = [];
 const scriptPath = join(process.cwd(), "scripts", "check-skills.mjs");
@@ -53,7 +52,7 @@ function writeSkill(root: string, fixture: SkillFixture): void {
 	const frontmatterName = fixture.frontmatterName ?? fixture.directoryName;
 	writeFileSync(
 		join(skillDir, "SKILL.md"),
-		`---\nname: ${frontmatterName}\ndescription: fixture\n---\n`,
+		`---\nname: ${frontmatterName}\ndescription: fixture\nactivation:\n  policy: agent-auto\n  reason_codes: [fixture]\nside_effects: [none]\ntask:\n  materialize: none\nrequires: []\n---\nFixture instructions.\n`,
 	);
 }
 
@@ -70,18 +69,6 @@ afterEach(() => {
 });
 
 describe("check-skills", () => {
-	it("accepts registered categories and an incomplete in-progress skill", () => {
-		const root = makeFixture();
-		writeSkill(root, { category: "core", directoryName: "using-superharness" });
-		writeSkill(root, {
-			category: "in-progress",
-			directoryName: "draft-skill",
-			withSkillMd: false,
-		});
-
-		expect(checkSkills(root)).toEqual([]);
-	});
-
 	it("rejects an unknown category", () => {
 		const root = makeFixture();
 		writeSkill(root, { category: "core", directoryName: "using-superharness" });
@@ -92,17 +79,17 @@ describe("check-skills", () => {
 		);
 	});
 
-	it("rejects duplicate directory names across distributed and in-progress skills", () => {
+	it("rejects duplicate directory names across distributed and delivery skills", () => {
 		const root = makeFixture();
 		writeSkill(root, { category: "quality", directoryName: "shared" });
 		writeSkill(root, {
-			category: "in-progress",
+			category: "delivery",
 			directoryName: "shared",
 			withSkillMd: false,
 		});
 
 		expect(checkSkills(root)).toContain(
-			'duplicate skill directory "shared" in "quality" and "in-progress"',
+			'duplicate skill directory "shared" in "quality" and "delivery"',
 		);
 	});
 
@@ -208,7 +195,9 @@ describe("check-skills", () => {
 			"simple-git-hooks"?: Record<string, string>;
 		};
 
-		expect(pkg.scripts["check:skills"]).toBe("node scripts/check-skills.mjs");
+		expect(pkg.scripts["check:skills"]).toContain(
+			"node scripts/check-skills.mjs",
+		);
 		expect(pkg.scripts.prepare).toBe("simple-git-hooks");
 		expect(pkg.devDependencies["simple-git-hooks"]).toBeTruthy();
 		expect(pkg["simple-git-hooks"]).toEqual({

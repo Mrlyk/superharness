@@ -26,7 +26,7 @@ description: "Consume learning observations"
 model: haiku
 claude_model_env: SUPERHARNESS_LEARN_CLAUDE_MODEL
 background: true
-codex_model: gpt-5.6-terra
+codex_model: custom-model
 codex_model_env: SUPERHARNESS_LEARN_CODEX_MODEL
 codex_reasoning_effort: low
 qoder_model: inherit
@@ -145,7 +145,7 @@ describe("agentTargetsPlatform", () => {
 
 describe("cross-platform agent fields", () => {
 	it("keeps model selection out of canonical agent sources", () => {
-		for (const name of ["implement", "check", "learn-summarizer"]) {
+		for (const name of ["research", "check", "learn-summarizer"]) {
 			const agentPath = fileURLToPath(
 				new URL(`../../../agents/${name}.md`, import.meta.url),
 			);
@@ -175,26 +175,19 @@ describe("cross-platform agent fields", () => {
 			model: "opus",
 			effort: "high",
 		});
-		expect(resolveAgentModel("codex", "check")).toEqual({
-			model: "gpt-5.6-sol",
-			effort: "high",
-		});
-		expect(resolveAgentModel("cursor", "check")).toEqual({
-			model: "claude-opus-5[effort=high]",
-		});
-		expect(resolveAgentModel("qoder", "check")).toEqual({
-			model: "[Ultimate](quest-ultimate)",
-			effort: "high",
-		});
+		expect(resolveAgentModel("codex", "check")).toBeUndefined();
+		expect(resolveAgentModel("cursor", "check")).toBeUndefined();
+		expect(resolveAgentModel("qoder", "check")).toBeUndefined();
 		expect(resolveAgentModel("claude", "task-reviewer")).toBeUndefined();
 	});
 
-	it("emits Codex model fields from the installer configuration", () => {
+	it("emits explicit Codex model overrides", () => {
+		vi.stubEnv("SUPERHARNESS_LEARN_CODEX_MODEL", "custom-model");
 		const parsed = parseAgentMd(SUMMARIZER_MD);
 		if (!parsed) throw new Error("parse failed");
 		const model = resolveAgentModel("codex", parsed.name);
 		const toml = agentToToml(parsed, model);
-		expect(toml).toContain('model = "gpt-5.6-terra"');
+		expect(toml).toContain('model = "custom-model"');
 		expect(toml).toContain('model_reasoning_effort = "low"');
 	});
 
@@ -217,7 +210,8 @@ describe("cross-platform agent fields", () => {
 		expect(cleaned).not.toContain("claude_model_env");
 	});
 
-	it("injects Qoder selector and effort from the installer configuration", () => {
+	it("injects an explicit Qoder selector and effort", () => {
+		vi.stubEnv("SUPERHARNESS_LEARN_QODER_MODEL", "[Auto](quest-auto)");
 		const adapted = adaptAgentMarkdown(SUMMARIZER_MD, "qoder");
 		expect(adapted).toContain('model: "[Auto](quest-auto)"');
 		expect(adapted).toContain("effort: low");
@@ -240,22 +234,20 @@ describe("cross-platform agent fields", () => {
 		});
 	});
 
-	it("injects Cursor general model names without an unsupported effort key", () => {
+	it("injects Cursor model overrides without an unsupported effort key", () => {
+		vi.stubEnv("SUPERHARNESS_IMPLEMENT_CURSOR_MODEL", "custom-model");
 		const implement = SUMMARIZER_MD.replace(
 			"name: learn-summarizer",
 			"name: implement",
 		);
 		const adapted = adaptAgentMarkdown(implement, "cursor");
-		expect(adapted).toContain("model: gpt-5.6-terra");
+		expect(adapted).toContain("model: custom-model");
 		expect(adapted).not.toMatch(/^effort:/m);
 		expect(adapted).not.toContain("background:");
 	});
 
 	it("resolves the adversarial-reviewer model only for Qoder", () => {
-		expect(resolveAgentModel("qoder", "adversarial-reviewer")).toEqual({
-			model: "[Qwen3.8-Max-Preview](qmodel_preview)",
-			effort: "high",
-		});
+		expect(resolveAgentModel("qoder", "adversarial-reviewer")).toBeUndefined();
 		expect(resolveAgentModel("claude", "adversarial-reviewer")).toBeUndefined();
 		expect(resolveAgentModel("codex", "adversarial-reviewer")).toBeUndefined();
 		expect(resolveAgentModel("cursor", "adversarial-reviewer")).toBeUndefined();

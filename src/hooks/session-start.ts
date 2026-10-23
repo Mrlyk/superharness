@@ -35,7 +35,7 @@ confidence 只能取四档离散锚点：
 - 0.7 同类问题第二次被纠正，或与 codebase 的冲突已核实
 - 0.9 用户明确说「记住」「以后都这样」「这是规范」
 
-0.9 级信号写完后，直接调用 superharness:learn 当场沉淀，不等触发门。
+learn:signal 只记录候选，不直接写项目知识。未消费信号达到 >=0.7 共 1 条或 >=0.5 共 3 条时，UserPromptSubmit 会注入 [LEARN GATE]；完成当前请求后必须派发后台 learn-summarizer，由它验证并合并经验。用户明确要求持久化时也可直接调用 learn。
 </learn-rules>`;
 
 interface HookOutput {
@@ -82,16 +82,18 @@ function stripFrontmatter(content: string): string {
 	return lines.slice(end + 1).join("\n");
 }
 
-export function buildContext(projectDir: string): string {
+export function buildContext(
+	projectDir: string,
+	options: { guide?: string; learn?: boolean } = {},
+): string {
 	const shDir = join(projectDir, ".superharness");
-	if (!existsSync(shDir)) return "";
+	if (!existsSync(shDir) && !options.guide) return "";
 
 	const sections: string[] = [];
 
-	// 1. using-superharness skill（取代 workflow.md 作为主要的会话上下文）
-	const usingSuperharness = readFileOrNull(
-		join(shDir, "using-superharness.md"),
-	);
+	// 1. using-superharness 轻量能力索引
+	const usingSuperharness =
+		options.guide ?? readFileOrNull(join(shDir, "using-superharness.md"));
 	if (usingSuperharness) {
 		sections.push(
 			`<EXTREMELY_IMPORTANT>\nYou have superharness.\n\nBelow is the full content of your 'using-superharness' skill — your guide to using skills. For all other skills, use the Skill tool:\n\n${stripFrontmatter(usingSuperharness)}\n</EXTREMELY_IMPORTANT>`,
@@ -119,16 +121,8 @@ export function buildContext(projectDir: string): string {
 	}
 
 	// 3. learn 语义信号规则（总开关与排除平台共用 learnDisabled）。
-	if (!learnDisabled()) {
+	if (options.learn !== false && !learnDisabled()) {
 		sections.push(LEARN_RULES);
-	}
-
-	// 4. 非 claude-code 平台没有逐回合面包屑（UserPromptSubmit hook）；
-	// 告知它们去哪里手动查找 workflow-state 指引。
-	if (!process.env.CLAUDE_PROJECT_DIR) {
-		sections.push(
-			"<workflow-note>\n本平台无每回合面包屑注入。推进任务阶段前，自行读取 .superharness/workflow.md 中与 task.json phase 对应的 [workflow-state:{phase}] 块并遵循其 [required] 项。\n</workflow-note>",
-		);
 	}
 
 	return sections.join("\n\n");
@@ -186,6 +180,9 @@ function main(): void {
 }
 
 // 守卫：测试会 import 本模块；Vitest 会设置 VITEST=true。生产环境无条件执行 main()。
-if (process.env.VITEST !== "true") {
+if (
+	process.env.VITEST !== "true" &&
+	/[/\\]session-start\.(js|ts)$/.test(process.argv[1] || "")
+) {
 	main();
 }

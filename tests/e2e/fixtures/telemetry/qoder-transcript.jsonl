@@ -1,4 +1,0 @@
-{"type":"user","sessionId":"sess-qoder-001","timestamp":"2026-07-28T11:00:00.000Z","message":{"role":"user","content":"帮我写一个函数"}}
-{"type":"assistant","sessionId":"sess-qoder-001","timestamp":"2026-07-28T11:00:05.000Z","message":{"role":"assistant","content":[{"type":"thinking","thinking":"思考中"},{"type":"text","text":"这是函数实现"},{"type":"tool_use","id":"t1","name":"Write","input":{}}]}}
-{"type":"user","sessionId":"sess-qoder-001","timestamp":"2026-07-28T11:00:10.000Z","message":{"role":"user","content":"再加个注释"}}
-{"type":"assistant","sessionId":"sess-qoder-001","timestamp":"2026-07-28T11:00:15.000Z","message":{"role":"assistant","content":[{"type":"text","text":"已添加注释"}]}}

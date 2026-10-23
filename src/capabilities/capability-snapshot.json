@@ -1,0 +1,362 @@
+{
+	"schema_version": "capability-contract/v1",
+	"generated_from": "skills/{core,requirements,implement,quality,delivery,productivity}/*/SKILL.md",
+	"capabilities": [
+		{
+			"id": "adversarial-review",
+			"description": "Run an independent stateless review against current Task-backed evidence and Git changes after the user explicitly requests it.",
+			"policy": "explicit-only",
+			"reasonCodes": [
+				"adversarial-review-requested"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "required",
+			"requires": []
+		},
+		{
+			"id": "batch-grill-me",
+			"description": "Resolve material requirement decisions, with deeper interviews for explicit pressure-testing. Use when checking a new or changed requirement or fix for unresolved scope, contract, business-outcome, or acceptance decisions, or when the user requests a grill or pressure-test.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"new-requirement",
+				"requirement-change",
+				"problem-fix",
+				"requirement-ambiguous",
+				"requirement-pressure-test",
+				"thinking-pressure-test",
+				"grill-trigger"
+			],
+			"sideEffects": [
+				"none"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "browser-qa",
+			"description": "Use this skill to automate visual testing and UI interaction verification using browser automation after deploying features.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"browser-qa"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"network-access"
+			],
+			"taskMaterialize": "optional",
+			"requires": [
+				"playwright-cli"
+			]
+		},
+		{
+			"id": "chrome-devtools-debugging",
+			"description": "Use Chrome DevTools MCP to collect browser-side evidence for failed requests, Cookie and login redirects, and console stack traces, preserve redacted trace IDs for follow-up diagnosis. Use when browser network or session behavior must be observed directly.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"browser-network-failure",
+				"cookie-auth-redirect",
+				"browser-console-stack"
+			],
+			"sideEffects": [
+				"browser-control",
+				"network-access"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "click-path-audit",
+			"description": "Trace every user-facing button/touchpoint through its full state change sequence to find bugs where functions individually work but cancel each other out, produce wrong final state, or leave the UI in an inconsistent state. Use when: systematic debugging found no bugs but users report broken buttons, or after any major refactor touching shared state stores.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"click-path-audit"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"network-access"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "draw-tech-svg",
+			"description": "在用户需要绘制或修改技术方案中的架构图、流程图、泳道图、ER 图（实体关系图）时使用，生成可校验的 SVG，并可按需转为动画 SVG 或 GIF。须同时具备技术方案语境和上述图类型；语境可来自当前请求或已明确的上下文。适用于系统架构设计、程序或接口流程、跨角色或服务的泳道流程、数据库实体关系设计。",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"technical-diagram"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "e2e-execute",
+			"description": "Use Playwright CLI to verify real frontend pages and generate evidence-based test reports. Trigger for frontend page testing or full-stack changes that include frontend behavior; backend, CLI and documentation changes use their own checks.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"frontend-e2e",
+				"browser-regression"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"network-access"
+			],
+			"taskMaterialize": "optional",
+			"requires": [
+				"playwright-cli"
+			]
+		},
+		{
+			"id": "implement",
+			"description": "Implement a piece of work based on a spec or set of tickets.",
+			"policy": "explicit-only",
+			"reasonCodes": [
+				"implement-requested"
+			],
+			"sideEffects": [
+				"source-code-write",
+				"git-commit-write"
+			],
+			"taskMaterialize": "optional",
+			"requires": [
+				"test-driven-development",
+				"implementation-review"
+			]
+		},
+		{
+			"id": "implementation-review",
+			"description": "Review completed, meaningful code changes through separate requirements-compliance and code-quality axes when the user requests review or independent confidence is valuable before handoff or merge.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"implementation-review-requested",
+				"meaningful-change-ready",
+				"high-risk-change",
+				"pre-handoff-review"
+			],
+			"sideEffects": [
+				"none"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "learn",
+			"description": "Validate and persist durable project learnings into .superharness/spec/learnings/. Use when a correction, verified conflict, recurring pitfall, or undocumented project convention should be preserved. Observation may be automatic; repository writes require confirmed evidence.",
+			"policy": "suggest-only",
+			"reasonCodes": [
+				"durable-signal",
+				"learning-confirmed"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		},
+		{
+			"id": "new-context",
+			"description": "Start a task in a fresh context with a concise handoff. Use when the user asks to execute a goal in a new context, session, or agent.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"fresh-context-request"
+			],
+			"sideEffects": [
+				"agent-spawn"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		},
+		{
+			"id": "playwright-cli",
+			"description": "Automate browser interactions, test web pages and work with Playwright tests.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"browser-automation",
+				"record-user-flow"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"network-access"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "react-testing",
+			"description": "React component testing with React Testing Library, Vitest/Jest, MSW for network mocking, accessibility assertions with axe, and the decision boundary between component tests and Playwright/Cypress end-to-end runs. Use when writing or fixing tests for React components, hooks, or pages.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"react-testing"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"network-access"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "setup-superharness",
+			"description": "Discover a project's conventions and refresh its Superharness specs plus managed agent guidance after explicit user confirmation.",
+			"policy": "suggest-only",
+			"reasonCodes": [
+				"spec-missing",
+				"spec-refresh"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		},
+		{
+			"id": "show-me-the-code",
+			"description": "Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts. Use when the user wants to see what a PR, diff, branch, or commit does, e.g. \"show me what changed\", \"这个改动做了什么\", \"画一下这个 PR 的改动\", \"看看这个改动\".",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"change-explanation"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		},
+		{
+			"id": "systematic-debugging",
+			"description": "Trace an observable failure, regression, anomaly, or unexpected behavior to a falsifiable root cause while its cause remains unknown.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"failure-observed",
+				"root-cause-unknown"
+			],
+			"sideEffects": [
+				"none"
+			],
+			"taskMaterialize": "none",
+			"requires": [
+				"test-driven-development"
+			]
+		},
+		{
+			"id": "tech-spec-html",
+			"description": "把需求、会议纪要、PRD、业务文档或代码仓库分析为单文件 HTML 技术方案，也用于增量更新既有 HTML 技术方案。适用于需要评审系统关系、关键流程、模块边界、数据库设计、详细设计、风险、影响范围或产研计划的场景。",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"technical-design",
+				"design-update"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "test-driven-development",
+			"description": "Drive observable behavior changes through public-seam RED → GREEN testing. Use when the user asks to implement, add, change, adjust, optimize, or fix a feature regardless of whether tests are mentioned; asks for test-first development, red-green-refactor, or integration tests; or proposes a risky or regression-sensitive change with an independently observable expected result.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"regression-risk",
+				"high-risk-change",
+				"tdd-requested"
+			],
+			"sideEffects": [
+				"source-code-write"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		},
+		{
+			"id": "to-coder",
+			"description": "Generate a visual developer-facing HTML handoff from Task-backed evidence or a concrete Git change. Use only after the user explicitly invokes this skill.",
+			"policy": "explicit-only",
+			"reasonCodes": [
+				"developer-handoff"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "optional",
+			"requires": [
+				"show-me-the-code"
+			]
+		},
+		{
+			"id": "to-tester",
+			"description": "Generate a tester-facing change-impact handoff from Task-backed evidence or the current Git change. Use only after the user explicitly invokes this skill.",
+			"policy": "explicit-only",
+			"reasonCodes": [
+				"tester-handoff"
+			],
+			"sideEffects": [
+				"filesystem-write"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "using-superharness",
+			"description": "Introduce requirement clarification, project knowledge, TDD, and code review. Use when a Runtime session starts and the host needs the core implementation capability map.",
+			"policy": "runtime-auto",
+			"reasonCodes": [
+				"session-start"
+			],
+			"sideEffects": [
+				"none"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		},
+		{
+			"id": "using-worktrees",
+			"description": "Create isolated Git worktrees before parallel tasks write when their changes are confirmed to conflict in one checkout.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"parallel-conflict"
+			],
+			"sideEffects": [
+				"git-worktree-write"
+			],
+			"taskMaterialize": "required",
+			"requires": []
+		},
+		{
+			"id": "writing-plans",
+			"description": "Preserve proportional task evidence when a clarification, acceptance boundary, confirmed decision, review, handoff, recovery need, or implementation complexity must survive the current conversation.",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"durable-clarification",
+				"evidence-requested",
+				"multi-slice",
+				"review-needed",
+				"handoff-needed"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"git-commit-write"
+			],
+			"taskMaterialize": "optional",
+			"requires": []
+		},
+		{
+			"id": "writing-self-test",
+			"description": "编写或更新面向功能回归的五章自测记录。Use when the user requests a self-test document, regression checklist, or test-submission record based on requirements and actual changes, including 写自测文档、整理自测记录。",
+			"policy": "agent-auto",
+			"reasonCodes": [
+				"self-test-document",
+				"self-test-update"
+			],
+			"sideEffects": [
+				"filesystem-write",
+				"network-access"
+			],
+			"taskMaterialize": "none",
+			"requires": []
+		}
+	]
+}

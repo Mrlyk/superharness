@@ -1,0 +1,4 @@
+interface:
+  display_name: "自测记录编写"
+  short_description: "编写清晰的功能回归自测记录，有 E2E 证据自动填结果，其余留空"
+  default_prompt: "使用 $superharness-writing-self-test，根据当前上下文和文档编写自测记录：问题与原因分开，自测仅列功能回归表，有 E2E 证据回填结果、其余留空，发布依赖写进表格。"

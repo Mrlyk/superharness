@@ -30,46 +30,20 @@ afterEach(() => {
 });
 
 describe("setupCursor userPromptSubmit registration", () => {
-	it("installs directory-style lightweight TDD and subagent contracts", () => {
-		const projectDir = makeTempDir();
-		setupCursor(projectDir, getPackageRoot());
-		const skillsDir = join(projectDir, ".cursor", "skills");
-		const tdd = readFileSync(
-			join(skillsDir, "superharness-test-driven-development", "SKILL.md"),
-			"utf-8",
-		);
-		const sdd = readFileSync(
-			join(skillsDir, "superharness-subagent-driven-development", "SKILL.md"),
-			"utf-8",
-		);
-		expect(tdd).toContain("One seam, one test, one minimal implementation");
-		expect(sdd).toContain(
-			"Execute an approved Full plan by dispatching implement subagents in one shared task worktree.",
-		);
-		expect(sdd).toContain("superharness task item {task-id} {n} start");
-		expect(sdd).toContain(
-			"Dispatch ready tasks in parallel in a single message",
-		);
-		expect(sdd).toContain(
-			"dispatch the Spec axis and the Standards axis `check` agents",
-		);
-		expect(sdd).not.toContain("review-package");
-	});
-
 	it("installs skills as prefixed directories with subdirectories and rewritten refs, and does not create .cursor/commands", () => {
 		const projectDir = makeTempDir();
 		setupCursor(projectDir, getPackageRoot());
 		const skillsDir = join(projectDir, ".cursor", "skills");
 
 		const goSkillMd = readFileSync(
-			join(skillsDir, "superharness-go", "SKILL.md"),
+			join(skillsDir, "superharness-implement", "SKILL.md"),
 			"utf-8",
 		);
-		expect(goSkillMd).toMatch(/^name:\s*superharness-go$/m);
+		expect(goSkillMd).toMatch(/^name:\s*superharness-implement$/m);
 		expect(goSkillMd).not.toContain("superharness:");
 
 		expect(
-			existsSync(join(skillsDir, "superharness-e2e-verify", "references")),
+			existsSync(join(skillsDir, "superharness-e2e-execute", "references")),
 		).toBe(true);
 
 		expect(existsSync(join(projectDir, ".cursor", "commands"))).toBe(false);
@@ -80,14 +54,16 @@ describe("setupCursor userPromptSubmit registration", () => {
 		const commandsDir = join(projectDir, ".cursor", "commands");
 		mkdirSync(commandsDir, { recursive: true });
 		writeFileSync(
-			join(commandsDir, "superharness-go.md"),
+			join(commandsDir, "superharness-implement.md"),
 			"legacy managed content",
 		);
 		writeFileSync(join(commandsDir, "my-note.md"), "user content");
 
 		setupCursor(projectDir, getPackageRoot());
 
-		expect(existsSync(join(commandsDir, "superharness-go.md"))).toBe(false);
+		expect(existsSync(join(commandsDir, "superharness-implement.md"))).toBe(
+			false,
+		);
 		expect(existsSync(join(commandsDir, "my-note.md"))).toBe(true);
 	});
 
@@ -95,7 +71,7 @@ describe("setupCursor userPromptSubmit registration", () => {
 		const projectDir = makeTempDir();
 		setupCursor(projectDir, getPackageRoot());
 		const implement = readFileSync(
-			join(projectDir, ".cursor", "agents", "implement.md"),
+			join(projectDir, ".cursor", "agents", "research.md"),
 			"utf-8",
 		);
 		const check = readFileSync(
@@ -107,8 +83,7 @@ describe("setupCursor userPromptSubmit registration", () => {
 			expect(agent).not.toContain("codex_model");
 			expect(agent).not.toContain("qoder_model");
 		}
-		expect(implement).toContain("model: gpt-5.6-terra");
-		expect(check).toContain("model: claude-opus-5[effort=high]");
+		expect(check).not.toMatch(/^model:/m);
 		expect(implement).not.toMatch(/^effort:/m);
 		expect(check).not.toMatch(/^effort:/m);
 		expect(
@@ -126,14 +101,14 @@ describe("setupCursor userPromptSubmit registration", () => {
 		).toBe(false);
 	});
 
-	it("resolves cursor implement model to gpt-5.6-terra", () => {
+	it("inherits the host model for implementation", () => {
 		const config = resolveAgentModel("cursor", "implement");
-		expect(config).toEqual({ model: "gpt-5.6-terra" });
+		expect(config).toBeUndefined();
 	});
 
-	it("resolves cursor check model to claude-opus-5[effort=high]", () => {
+	it("inherits the host model for review", () => {
 		const config = resolveAgentModel("cursor", "check");
-		expect(config).toEqual({ model: "claude-opus-5[effort=high]" });
+		expect(config).toBeUndefined();
 	});
 
 	it("supports cursor model environment variable override", () => {

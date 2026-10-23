@@ -15,7 +15,13 @@ appendFileSync(
 	`${JSON.stringify({ args, ppid: process.ppid })}\n`,
 );
 
-if (args.join(" ") === "install superharness@latest -g") {
+if (
+	args[0] === "install" &&
+	args.includes("superharness@latest") &&
+	(args.includes("-g") || args.includes("--global"))
+) {
+	if (process.env.FAKE_NPM_FAIL_INSTALL)
+		process.exit(Number(process.env.FAKE_NPM_FAIL_INSTALL));
 	const destination = join(process.env.FAKE_NPM_GLOBAL_ROOT, "superharness");
 	mkdirSync(process.env.FAKE_NPM_GLOBAL_ROOT, {
 		recursive: true,
@@ -27,7 +33,7 @@ if (args.join(" ") === "install superharness@latest -g") {
 	process.exit(0);
 }
 
-if (args.join(" ") === "root -g") {
+if (args[0] === "root" && (args.includes("-g") || args.includes("--global"))) {
 	console.log(process.env.FAKE_NPM_GLOBAL_ROOT);
 	process.exit(0);
 }

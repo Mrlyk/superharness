@@ -48,7 +48,7 @@ afterEach(() => {
 		rmSync(root, { recursive: true, force: true });
 });
 
-it("removes the clean completed task worktree and retains its branch", () => {
+it("removes the clean task worktree and retains its branch", () => {
 	const repo = makeRepo("sh-prune-");
 	const worktreePath = join(repo, "..", "worktrees", "demo");
 	git(repo, ["worktree", "add", "-q", "-b", "superharness/demo", worktreePath]);
@@ -57,8 +57,6 @@ it("removes the clean completed task worktree and retains its branch", () => {
 	git(worktreePath, ["commit", "-qm", "done"]);
 	const head = git(worktreePath, ["rev-parse", "HEAD"]);
 	writeTaskState(repo, "demo", {
-		phase: "complete",
-		status: "completed",
 		worktree_path: worktreePath,
 	});
 
@@ -73,60 +71,33 @@ it("removes the clean completed task worktree and retains its branch", () => {
 	});
 });
 
-it("preserves dirty, non-completed, branch-mismatched, and missing-path worktrees", () => {
+it("preserves dirty, branch-mismatched, and missing-path worktrees", () => {
 	const repo = makeRepo("sh-prune-unsafe-");
 	const dirtyPath = join(repo, "..", "worktrees", "dirty");
 	git(repo, ["worktree", "add", "-q", "-b", "superharness/dirty", dirtyPath]);
 	writeFileSync(join(dirtyPath, "dirty.txt"), "dirty\n");
-	writeTaskState(repo, "dirty", {
-		phase: "complete",
-		status: "completed",
-		worktree_path: dirtyPath,
-	});
+	writeTaskState(repo, "dirty", { worktree_path: dirtyPath });
 	expect(pruneTaskWorktree(repo, { taskId: "dirty" })).toMatchObject({
 		status: "preserved",
 		reason: "DIRTY_WORKTREE",
 	});
 	expect(existsSync(dirtyPath)).toBe(true);
 
-	const activePath = join(repo, "..", "worktrees", "active");
-	git(repo, ["worktree", "add", "-q", "-b", "superharness/active", activePath]);
-	writeTaskState(repo, "active", {
-		phase: "implement",
-		status: "in_progress",
-		worktree_path: activePath,
-	});
-	expect(pruneTaskWorktree(repo, { taskId: "active" })).toMatchObject({
-		status: "preserved",
-		reason: "TASK_NOT_COMPLETED",
-	});
-
 	const wrongPath = join(repo, "..", "worktrees", "wrong");
 	git(repo, ["worktree", "add", "-q", "-b", "other-branch", wrongPath]);
-	writeTaskState(repo, "wrong", {
-		phase: "complete",
-		status: "completed",
-		worktree_path: wrongPath,
-	});
+	writeTaskState(repo, "wrong", { worktree_path: wrongPath });
 	expect(pruneTaskWorktree(repo, { taskId: "wrong" })).toMatchObject({
 		status: "preserved",
 		reason: "BRANCH_MISMATCH",
 	});
 
-	writeTaskState(repo, "missing", {
-		phase: "complete",
-		status: "completed",
-	});
+	writeTaskState(repo, "missing", {});
 	expect(pruneTaskWorktree(repo, { taskId: "missing" })).toMatchObject({
 		status: "preserved",
 		reason: "MISSING_WORKTREE_PATH",
 	});
 
-	writeTaskState(repo, "primary", {
-		phase: "complete",
-		status: "completed",
-		worktree_path: repo,
-	});
+	writeTaskState(repo, "primary", { worktree_path: repo });
 	expect(pruneTaskWorktree(repo, { taskId: "primary" })).toMatchObject({
 		status: "preserved",
 		reason: "PRIMARY_WORKTREE",

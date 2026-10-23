@@ -245,7 +245,6 @@ export function haltDocumentReview(
 	});
 	appendReviewTrace(request.taskDir, {
 		ts,
-		phase: "review",
 		event: "review:halted",
 		detail: "maximum automatic review rounds reached",
 		target: request.target,
@@ -283,7 +282,6 @@ export function resolveDocumentReview(
 	});
 	appendReviewTrace(request.taskDir, {
 		ts,
-		phase: "review",
 		event: "review:resolved",
 		detail: `user chose ${request.choice} position`,
 		target: request.target,
@@ -326,7 +324,6 @@ export async function runDocumentReview(
 	const ts = now().toISOString();
 	appendReviewTrace(request.taskDir, {
 		ts,
-		phase: "review",
 		event: "review:requested",
 		detail: `requested ${request.target} review with ${request.provider}`,
 		target: request.target,
@@ -342,7 +339,8 @@ export async function runDocumentReview(
 		provider: request.provider,
 		prompt,
 		taskDir: request.taskDir,
-		timeoutMs: request.timeoutMs ?? 120_000,
+		// 对抗审查是长推理任务：大 plan + prd + contract 一轮常超 2 分钟，120s 会把正常轮次掐成 invocation timed out。
+		timeoutMs: request.timeoutMs ?? 600_000,
 	});
 	let processResult: ReviewProcessResult;
 	try {
@@ -395,7 +393,6 @@ export async function runDocumentReview(
 	if (verdict) {
 		appendReviewTrace(request.taskDir, {
 			ts,
-			phase: "review",
 			event: "review:verdict",
 			detail: `${verdict.verdict} findings=${verdict.findings.length}`,
 			target: request.target,
@@ -407,7 +404,6 @@ export async function runDocumentReview(
 	} else if (classifiedFailure) {
 		appendReviewTrace(request.taskDir, {
 			ts,
-			phase: "review",
 			event: "review:failed",
 			detail: classifiedFailure.detail,
 			target: request.target,

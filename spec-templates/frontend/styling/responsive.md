@@ -1,6 +1,6 @@
 # Responsive Design & Accessibility
 
-Do not assume one styling stack across repositories. First inspect
+Do not assume one styling stack across the current project repositories. First inspect
 the current CSS solution, PostCSS/webpack configuration, design tokens, viewport
 conversion, and neighboring pages. Preserve established `px`, `vw`, `rem`, or
 `rpx` semantics instead of mixing unit systems.
@@ -32,7 +32,7 @@ conversion, and neighboring pages. Preserve established `px`, `vw`, `rem`, or
 
 ## Styling Boundaries
 
-- Prefer design-system component tokens and existing project variables.
+- Prefer Project component tokens and existing project variables.
 - Scope page-specific styles; do not patch shared-library internals globally.
 - Put platform-specific presentation in the platform view rather than branching
   throughout shared styles.

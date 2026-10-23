@@ -17,7 +17,7 @@ function tableGroup(markdown: string, start: string, end: string): string {
 describe("canonical skill category layout", () => {
 	it("places workflow skills in their canonical categories", () => {
 		for (const path of [
-			"skills/implement/finishing-a-development-branch/SKILL.md",
+			"skills/implement/using-worktrees/SKILL.md",
 			"skills/quality/systematic-debugging/SKILL.md",
 			"skills/quality/systematic-debugging/root-cause-tracing.md",
 		]) {
@@ -25,7 +25,7 @@ describe("canonical skill category layout", () => {
 		}
 
 		for (const path of [
-			"skills/delivery/finishing-a-development-branch/SKILL.md",
+			"skills/delivery/using-worktrees/SKILL.md",
 			"skills/implement/systematic-debugging/SKILL.md",
 			"skills/implement/systematic-debugging/root-cause-tracing.md",
 		]) {
@@ -39,24 +39,32 @@ describe("canonical skill category layout", () => {
 		const implement = readRepoFile("skills/implement/README.md");
 		const quality = readRepoFile("skills/quality/README.md");
 		const delivery = readRepoFile("skills/delivery/README.md");
-		expect(implement).toContain("`finishing-a-development-branch`");
+		expect(implement).toContain("`using-worktrees`");
 		expect(implement).not.toContain("`systematic-debugging`");
 		expect(quality).toContain("`systematic-debugging`");
-		expect(delivery).not.toContain("`finishing-a-development-branch`");
-		expect(delivery).toContain("研发交接材料生成能力");
+		expect(delivery).not.toContain("`using-worktrees`");
+		expect(delivery).toContain("交付材料能力");
 
 		const rootReadme = readRepoFile("README.md");
-		const implementGroup = tableGroup(rootReadme, "| Implement", "| Quality");
-		const qualityGroup = tableGroup(rootReadme, "| Quality", "| Delivery");
+		const implementGroup = tableGroup(
+			rootReadme,
+			"| Implementation and isolation",
+			"| Review and diagnosis",
+		);
+		const qualityGroup = tableGroup(
+			rootReadme,
+			"| Review and diagnosis",
+			"| Page and component testing",
+		);
 		const deliveryGroup = tableGroup(
 			rootReadme,
-			"| Delivery",
-			"| Productivity",
+			"| Explanation and handoff",
+			"| Project context and continuity",
 		);
-		expect(implementGroup).toContain("`finishing-a-development-branch`");
+		expect(implementGroup).toContain("`using-worktrees`");
 		expect(implementGroup).not.toContain("`systematic-debugging`");
 		expect(qualityGroup).toContain("`systematic-debugging`");
-		expect(deliveryGroup).not.toContain("`finishing-a-development-branch`");
+		expect(deliveryGroup).not.toContain("`using-worktrees`");
 
 		const agents = readRepoFile("AGENTS.md");
 		expect(agents).toContain(

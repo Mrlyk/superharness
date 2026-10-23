@@ -1,1 +1,0 @@
-{"type":"assistant","sessionId":"sess-cc-001","agentId":"agent-a1","timestamp":"2026-07-28T09:00:07.000Z","message":{"model":"claude-fable-5","role":"assistant","content":[{"type":"text","text":"子代理结果"}],"usage":{"input_tokens":40,"cache_creation_input_tokens":5,"cache_read_input_tokens":2,"output_tokens":15}}}

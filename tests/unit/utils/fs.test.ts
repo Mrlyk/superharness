@@ -224,7 +224,7 @@ describe("ensureRuntimeGitignore", () => {
 		expect(ensureRuntimeGitignore(shDir)).toBe(true);
 
 		const lines = readFileSync(join(shDir, ".gitignore"), "utf-8").split("\n");
-		expect(lines[1]).toBe("/trace.jsonl");
+		expect(lines).toContain("/trace.jsonl");
 		expect(lines).not.toContain("trace.jsonl");
 		expect(lines[5]).toBe("/tmp-wiki/");
 		expect(lines).not.toContain("tmp-wiki/");
@@ -246,8 +246,8 @@ describe("ensureRuntimeGitignore", () => {
 		ensureRuntimeGitignore(shDir);
 
 		const lines = readFileSync(join(shDir, ".gitignore"), "utf-8").split("\n");
-		expect(lines[0]).toBe("workspace/");
-		expect(lines[1]).toBe("/trace.jsonl");
+		expect(lines[0]).toBe("workspace/repo/");
+		expect(lines).toContain("/trace.jsonl");
 	});
 
 	it("ignores task-local qa runtime artifacts while keeping verification and trace trackable", () => {

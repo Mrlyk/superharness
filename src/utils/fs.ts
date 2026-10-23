@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
 import { logWarn } from "./log.js";
 
 export function getPackageRoot(): string {
@@ -24,19 +25,24 @@ export function getPackageRoot(): string {
 	return resolve(dirname(currentFile), "../..");
 }
 
-// .superharness/.gitignore 必含条目：workspace、learn 学习记录/状态、tmp-wiki 与 tmp-design
+// .superharness/.gitignore 必含条目：workspace 本机缓存、learn 学习记录/状态、tmp-wiki 与 tmp-design。
 // 临时缓存均为 per-developer 本地文件，提交会造成 worktree 合并冲突与队员间互相污染。
+// workspace/<domain>/ 下的知识文档与 .manifest.json 随项目提交；只有 repo/ 克隆与
+// 记录本机绝对路径的 workspace-repo-local.md 不入库。
 const RUNTIME_GITIGNORE_HEADER =
 	"# Runtime state (per-developer, not committed)";
 const RUNTIME_GITIGNORE_ENTRIES = [
-	"workspace/",
+	"workspace/repo/",
+	"workspace/*/workspace-repo-local.md",
 	"/trace.jsonl",
 	"trace.archive/",
 	"learn-state.json",
 	"learn-summarizer.lock/",
 	"telemetry/",
+	"/state/",
 	"/tmp-wiki/",
 	"/tmp-design/",
+	"tasks/*/e2e/",
 	"tasks/*/evals/",
 	"tasks/*/qa-results-*.json",
 	"tasks/*/e2e-app.pid",
@@ -48,38 +54,36 @@ const RUNTIME_GITIGNORE_ENTRIES = [
 const LEGACY_ENTRY_MIGRATIONS: ReadonlyMap<string, string> = new Map([
 	["trace.jsonl", "/trace.jsonl"],
 	["tmp-wiki/", "/tmp-wiki/"],
+	["workspace/", "workspace/repo/"],
 ]);
 
-/** 确保 .superharness/.gitignore 覆盖全部运行时条目；返回是否发生写入。 */
-export function ensureRuntimeGitignore(shDir: string): boolean {
-	const gitignorePath = join(shDir, ".gitignore");
-	if (!existsSync(gitignorePath)) {
-		writeFileSync(
-			gitignorePath,
-			`${[RUNTIME_GITIGNORE_HEADER, ...RUNTIME_GITIGNORE_ENTRIES].join("\n")}\n`,
-		);
-		return true;
-	}
-	const content = readFileSync(gitignorePath, "utf-8");
-	let migrated = false;
+/** 合并运行时忽略规则，供 Runtime 与独立安装事务共用。 */
+export function runtimeGitignoreContent(content: string | null): string {
+	if (content === null)
+		return `${[RUNTIME_GITIGNORE_HEADER, ...RUNTIME_GITIGNORE_ENTRIES].join("\n")}\n`;
 	const lines = content.split("\n").map((line) => {
 		const replacement = LEGACY_ENTRY_MIGRATIONS.get(line.trim());
-		if (!replacement) return line;
-		migrated = true;
-		return replacement;
+		return replacement ?? line;
 	});
 	const present = new Set(lines.map((line) => line.trim()));
 	const missing = RUNTIME_GITIGNORE_ENTRIES.filter(
 		(entry) => !present.has(entry),
 	);
-	if (!migrated && missing.length === 0) return false;
 	const base = lines.join("\n");
-	if (missing.length === 0) {
-		writeFileSync(gitignorePath, base);
-		return true;
-	}
+	if (missing.length === 0) return base;
 	const joiner = base === "" || base.endsWith("\n") ? "" : "\n";
-	writeFileSync(gitignorePath, `${base}${joiner}${missing.join("\n")}\n`);
+	return `${base}${joiner}${missing.join("\n")}\n`;
+}
+
+/** 确保 .superharness/.gitignore 覆盖全部运行时条目；返回是否发生写入。 */
+export function ensureRuntimeGitignore(shDir: string): boolean {
+	const gitignorePath = join(shDir, ".gitignore");
+	const original = existsSync(gitignorePath)
+		? readFileSync(gitignorePath, "utf-8")
+		: null;
+	const content = runtimeGitignoreContent(original);
+	if (content === original) return false;
+	writeFileSync(gitignorePath, content);
 	return true;
 }
 
@@ -94,20 +98,79 @@ export const INSTALLABLE_SKILL_CATEGORIES = [
 
 export type SkillCategory = (typeof INSTALLABLE_SKILL_CATEGORIES)[number];
 
+export const SKILL_PLATFORMS = [
+	"claude-code",
+
+	"codex",
+	"cursor",
+	"qoder",
+	"gemini",
+	"copilot",
+] as const;
+
+export type SkillPlatform = (typeof SKILL_PLATFORMS)[number];
+
 export interface SkillDescriptor {
 	category: SkillCategory;
 	name: string;
 	sourceDir: string;
+	platforms?: SkillPlatform[];
+}
+
+function readSkillFrontmatter(skillMd: string): Record<string, unknown> {
+	const content = readFileSync(skillMd, "utf-8");
+	const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+	if (!frontmatter) return {};
+	const parsed = parseYaml(frontmatter[1]);
+	return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+		? parsed
+		: {};
 }
 
 function readSkillName(skillMd: string): string {
-	const content = readFileSync(skillMd, "utf-8");
-	const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-	const name = frontmatter?.[1].match(/^name:\s*(.+?)\s*$/m)?.[1];
+	const name = readSkillFrontmatter(skillMd).name;
 	if (!name) {
 		throw new Error(`skill is missing frontmatter name: ${skillMd}`);
 	}
-	return name;
+	return String(name);
+}
+
+function readSkillPlatforms(skillMd: string): SkillPlatform[] | undefined {
+	const platforms = readSkillFrontmatter(skillMd).platforms;
+	if (platforms === undefined) return undefined;
+	if (!Array.isArray(platforms) || platforms.length === 0) {
+		throw new Error(
+			`invalid platforms metadata in ${skillMd}: platforms must be a non-empty array`,
+		);
+	}
+	const supported = new Set<string>(SKILL_PLATFORMS);
+	const seen = new Set<string>();
+	for (const platform of platforms) {
+		if (typeof platform !== "string" || !supported.has(platform)) {
+			throw new Error(
+				`invalid platforms metadata in ${skillMd}: unsupported platform "${String(platform)}"`,
+			);
+		}
+		if (seen.has(platform)) {
+			throw new Error(
+				`invalid platforms metadata in ${skillMd}: duplicate platform "${platform}"`,
+			);
+		}
+		seen.add(platform);
+	}
+	return platforms as SkillPlatform[];
+}
+
+/** 未声明 platforms 的既有 Skill 保持全平台可安装。 */
+export function skillTargetsPlatform(
+	skill: SkillDescriptor,
+	platform?: string,
+): boolean {
+	return (
+		!platform ||
+		!skill.platforms ||
+		skill.platforms.includes(platform as SkillPlatform)
+	);
 }
 
 export function discoverSkills(packageRoot: string): SkillDescriptor[] {
@@ -126,6 +189,7 @@ export function discoverSkills(packageRoot: string): SkillDescriptor[] {
 				throw new Error(`skill directory is missing SKILL.md: ${sourceDir}`);
 			}
 			const frontmatterName = readSkillName(skillMd);
+			const platforms = readSkillPlatforms(skillMd);
 			if (frontmatterName !== name) {
 				throw new Error(
 					`frontmatter name "${frontmatterName}" does not match directory "${name}"`,
@@ -135,7 +199,12 @@ export function discoverSkills(packageRoot: string): SkillDescriptor[] {
 				throw new Error(`duplicate skill name "${name}"`);
 			}
 			names.add(name);
-			descriptors.push({ category, name, sourceDir });
+			descriptors.push({
+				category,
+				name,
+				sourceDir,
+				...(platforms && { platforms }),
+			});
 		}
 	}
 
@@ -212,6 +281,9 @@ const MANAGED_HOOK_FILES = [
 	"subagent-stop.js",
 	"qoder-user-prompt-submit.js",
 	"telemetry-stop.js",
+	"skill-invocation.js",
+	"tool-observe.js",
+	"completion-guard.js",
 ];
 
 export interface CopyHookScriptsOptions {

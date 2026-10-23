@@ -1,0 +1,12 @@
+{
+	"repository": "https://github.com/affaan-m/ECC",
+	"revision": "cc91c24f9a35dc79811f2326b6cbf4a74739009a",
+	"source": "skills/react-testing/SKILL.md",
+	"sha256": "51c18b4e28285bb876ef469e47c6f53108b5a9f900950a60e897c3c24826a65e",
+	"license": "MIT",
+	"adaptations": [
+		"Superharness capability metadata and tool entry",
+		"Unavailable upstream integration references",
+		"Plain status labels and document separators"
+	]
+}

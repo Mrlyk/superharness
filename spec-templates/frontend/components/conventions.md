@@ -47,7 +47,7 @@ adapters, and types while keeping separate platform views.
 
 - Use aliases only when configured in TypeScript and the bundler.
 - Follow the repository's import ordering and lint rules.
-- Import shared library primitives through the supported entry point or existing wrapper;
+- Import Project primitives through the supported entry point or existing wrapper;
   see `library-reuse.md`.
 - Avoid new circular dependencies from shared code back into page or platform
   entry directories.

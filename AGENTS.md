@@ -1,18 +1,18 @@
 # Repository Guidelines
 
-> .claude、.agents 是配置目录，不要手动修改里面的任何内容。用户会通过 cli 命令（`superharness init` / `superharness update`）来更新这些目录的内容
+> .claude、.agents 是配置目录，不要手动修改里面的任何内容。用户会通过 cli 命令（`superharness skills add` / `superharness update`）来更新这些目录的内容
 
 ## Project Structure
 
 ```
 src/
-  commands/     # CLI commands: init, update, qa, e2e, trace
+  commands/     # CLI commands: skills, update, task, e2e, trace
   hooks/        # Session-start, pre-tool-use, subagent-stop, user-prompt-submit
   platforms/    # Platform installers: claude-code, codex, cursor, qoder
   utils/        # Shared utilities: fs, hooks, log, meta, registry, skill-refs
   index.ts      # CLI entrypoint (commander)
 tests/unit/     # Vitest specs mirroring src/ structure
-tests/e2e/      # Built CLI lifecycle tests running init/update in temp projects
+tests/e2e/      # Built CLI lifecycle tests running install/update/migrate in temp projects
 skills/         # Canonical skill source; installers flatten every distributed category
   core/         # Superharness session guidance and project setup
   requirements/ # Requirement discovery and PRD synthesis
@@ -57,7 +57,7 @@ Requires Node >= 20.
 
 - **Framework:** Vitest with global APIs (`describe`, `it`, `expect`).
 - **Location:** `tests/unit/**/*.test.ts` for source-level coverage; `tests/e2e/**/*.test.ts` for built CLI lifecycle coverage.
-- **Coverage:** Co-located test files alongside source (e.g., `src/commands/qa.test.ts`).
+- **Skill tests:** Keep skill script tests in `tests/skills/`; do not distribute tests inside `skills/`.
 - **Running:** `npm test` for the full unit + E2E run, `npx vitest run tests/e2e` for CLI E2E only, and `npm run test:watch` during development.
 
 ## Commit Conventions
@@ -87,4 +87,4 @@ Mix Chinese and English as needed for clarity.
 - **Skills as data:** canonical skills use `skills/<category>/<skill>/`; installers discover the six distributed categories and flatten skill names for every platform.
 - **Platform installers:** `src/platforms/` each implement `setup()` + `update()` following the `shared.ts` contract.
 - **Hook injection:** `src/hooks/` scripts are built as separate ESM bundles; platform installers wire them into the target tool's config.
-- **Templates:** `templates/*.hbs` are rendered with simple string replacement (not full Handlebars) during `superharness init`.
+- **Templates:** `templates/*.hbs` are rendered with simple string replacement (not full Handlebars) during legacy project migration.

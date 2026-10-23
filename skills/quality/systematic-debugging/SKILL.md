@@ -1,7 +1,18 @@
 ---
 name: systematic-debugging
-description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
-skill_type: rigid
+description: Trace an observable failure, regression, anomaly, or unexpected
+  behavior to a falsifiable root cause while its cause remains unknown.
+activation:
+  policy: agent-auto
+  reason_codes:
+    - failure-observed
+    - root-cause-unknown
+side_effects:
+  - none
+task:
+  materialize: none
+requires:
+  - test-driven-development
 ---
 
 # Systematic Debugging
@@ -52,7 +63,7 @@ You MUST complete each phase before proceeding to the next.
 
 **BEFORE attempting ANY fix:**
 
-First check `.superharness/spec/learnings/index.md` for a recorded pitfall matching this symptom — a past learning may already name the root cause.
+First check `.superharness/spec/learnings/index.md` when it exists for a recorded pitfall matching this symptom — a past learning may already name the root cause. Continue with current code and failure evidence when no learning index exists.
 
 1. **Read Error Messages Carefully**
    - Don't skip past errors or warnings
@@ -287,7 +298,6 @@ These techniques are part of systematic debugging and available in this director
 ## Related Skills
 
 - **superharness:test-driven-development** - For creating failing test case (Phase 4, Step 1)
-- **superharness:verification-before-completion** - Verify fix worked before claiming success
 
 ## Real-World Impact
 

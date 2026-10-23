@@ -4,7 +4,7 @@
 
 - [ ] Inspect the current styling system, tokens, units, and nearby components
 - [ ] Read `responsive.md` for responsive design and accessibility rules
-- [ ] Check whether a library component already implements the required pattern
+- [ ] Check whether a Project component already implements the required pattern
 
 ## Quality Check
 

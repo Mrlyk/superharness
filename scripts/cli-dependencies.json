@@ -1,0 +1,20 @@
+[
+	{
+		"id": "chrome-devtools-mcp",
+		"kind": "npm",
+		"package": "chrome-devtools-mcp",
+		"version": "1.9.0",
+		"exact": true,
+		"minimumNode": "20.19.0",
+		"registry": "https://registry.npmjs.org",
+		"bin": {
+			"name": "chrome-devtools-mcp",
+			"path": "build/src/bin/chrome-devtools-mcp.js",
+			"versionArgs": ["--version"]
+		},
+		"mcp": {
+			"args": ["--no-performance-crux", "--no-usage-statistics"],
+			"startupTimeoutSec": 120
+		}
+	}
+]

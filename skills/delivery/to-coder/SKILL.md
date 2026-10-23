@@ -1,73 +1,76 @@
 ---
 name: to-coder
-description: Generate a developer-facing efficiency and focus-area report for a completed Superharness task. Use when the user asks to "生成开发者报告", "开发交接报告", "to-coder", "developer report", or when /superharness:to-coder is invoked.
-argument-hint: '[task-id]'
+description: Generate a visual developer-facing HTML handoff from Task-backed
+  evidence or a concrete Git change. Use only after the user explicitly invokes
+  this skill.
+argument-hint: "[task-id-or-git-range]"
+disable-model-invocation: true
+activation:
+  policy: explicit-only
+  reason_codes:
+    - developer-handoff
+side_effects:
+  - filesystem-write
+task:
+  materialize: optional
+requires:
+  - show-me-the-code
 ---
 
 # To Coder
 
-Generate a concise Chinese HTML report for the developer who owns this change: how efficient the run was, and what to look at before shipping. This skill is Task-backed only — there is no Standalone mode.
+生成便于开发者阅读的中文 HTML，回答四件事：本次工作用了哪些技能、耗时与返工如何；每项改动为什么做；实际有哪些风险；怎样自测。
 
-## Resolve the Source
+## 确定证据范围
 
-Take `task-id` from the invocation argument, or from `superharness:finishing-a-development-branch` when it dispatches this skill. Stop and ask for the exact task-id when no argument is supplied and no finishing context provides one.
+- 有明确 Task 时读取其 task.json、plan、verification、review 和 trace；无 Task 时使用已确认需求、仓库约定与当前 Git 改动，不为报告强制创建 Task。
+- Git 范围优先使用用户指定范围，其次任务修订记录，再其次当前分支 merge base。明确是否包含已提交、暂存、未暂存、新增文件；读取完整 diff 与关联调用处。报告写出实际范围，验证结论必须对应当前改动。
+- 时间范围与 Git 范围分别确定。使用本次工作实际开始/结束时间和已知会话 ID；跨会话任务可以传多个 ID。无法确定时保留证据缺口，不把全项目记录归入本次工作。
 
-Confirm `.superharness/tasks/{task-id}/` exists and contains `task.json`. When the directory or `task.json` is missing, report the missing path and stop — do not create the report.
+## 使用情况、耗时与返工
 
-## Collect Evidence
+读取 [指标口径](references/metrics.md)，运行随本技能分发的[指标脚本](scripts/collect-metrics.mjs)，加 `--runtime`，将 JSON 保存到报告旁的 `to-coder-metrics.json`。资源链接相对于当前技能入口文件解析，脚本执行使用解析后的绝对路径。此入口支持 3.x、旧 Task 与无 Task，报告中所有统计数字均来自该 JSON；不得从技能调用次数估算单技能耗时。
 
-1. Run the metrics script from wherever it was installed alongside this SKILL.md (the file lives at `<skill-dir>/scripts/collect-metrics.mjs`, relative to this document):
+顶部指标卡只展示时间跨度、记录覆盖的活跃时长、已记录返工及变更文件数，不放技能种类和调用总次数卡片。技能名称及各自调用次数仅放在下方明细表，汇总值保留在指标 JSON 中。数字为 null 时删除该数字卡，保留一句具体的缺证据说明；不要写成 0。技能统计明确为已记录调用，不等同于完整历史或执行成功。移除 Task 数、任务拆分表和旧阶段占比。脚本失败时修复输入或采集问题后重跑，不使用部分输出。
 
-   ```bash
-   node <skill-dir>/scripts/collect-metrics.mjs .superharness/tasks/{task-id}
-   ```
+## 改动意图
 
-   This is the **only** source for every number in the report (durations, phase minutes, line counts, commit counts, clarifications, rework). Never compute or estimate a number yourself. When the script exits non-zero, report its stderr line and stop — do not produce a report from partial data.
-2. Read task evidence in this priority, same as `to-tester`: `task.json` → `prd.md` and `contract.md` → `plan.md` → `verification.md` → Git commits/diff for the task's commit range → `trace.jsonl`.
-   - `task.json` for identity, task items, and each item's commit.
-   - `prd.md`/`contract.md` for what the change is meant to do.
-   - `plan.md` for the intended module boundaries, useful for grouping the "重点修改" write-up.
-   - `verification.md` for Known Risks, unverified items, and any review findings left open — these feed 高风险模块 and 推荐自测清单.
-   - `git show --numstat <commit>` per item (already computed by the script, but read `git show <commit>` / `git diff <base>..<head>` directly when you need to understand *what* changed, not just how much) to write the file-level "改了什么" sentences.
-   - `trace.jsonl` for anything not covered by the metrics JSON (e.g. understanding which task item a review loop touched).
+Call the Skill tool with "superharness:show-me-the-code".
 
-## Synthesize
+向该技能传入已确认需求、完整 Git 改动、关联文件以及[报告模板](templates/report-template.html)，要求使用它的 embedded developer handoff 模式。宿主没有 Skill tool 时，读取同名技能目录下的 SKILL.md；Cursor 平铺安装读取与当前入口并列的 `superharness-show-me-the-code.md`。缺失时说明安装不完整，不静默跳过。
 
-The report is a five-minute skim, not a design doc. Keep this red line:
+将返回的可视化片段嵌入同一报告。每个实质改动都说明**为什么改、改前怎样、改后怎样、对应文件**；相关改动可归组，机械改动用一句话概括。按内容选择差异伪代码、调用树、前后对照或图，不强制 Mermaid。图与短说明放在一起，统计和自测仍由 to-coder 组织。
 
-- The two things that matter are **efficiency** (总览) and **what to watch** (重点关注 + 高风险模块 + 自测清单). Everything else — especially 修改范围 — stays short.
-- In 修改范围, only give a diagram to genuinely important changes: a sequence diagram for call-chain/interaction changes, an architecture diagram for module/dependency changes, a flowchart for branching/logic changes. Mechanical changes (adding a field, renaming, wiring boilerplate) get **no diagram**, just one sentence saying why.
-- Every diagrammed change must list its involved files: path, per-file +/- line counts (from the commit's numstat), and one short sentence of what that file does in the change. Task-table rows whose changes are not individually diagrammed are still summarized by file count in that row — do not silently drop files from the record.
-- Do not write a per-task implementation essay or a tech-spec-style long-form section. No content outside the two reasons above gets expanded.
-- High-risk determination: touches a public seam or is depended on by multiple callers, has no test coverage, has an open review finding, or is an unverified item from `verification.md`.
-- Rate every high-risk item on two axes: 发生可能性 and 影响范围, each 低/中/高. Place one dot per risk on the quadrant matrix (coordinate mapping 低=17% / 中=50% / 高=83%; X = 影响范围, Y = 发生可能性). Dot ids `R1..Rn` anchor-link to their risk cards (`#risk-r{n}`); the dot count must equal the card count. A risk with either axis rated 高 uses the default red dot; all-其余 combinations use the `mid` (orange) dot class. Show both ratings as badges on the card title line.
-- 推荐自测清单 is exhaustive (not just high-risk items) and high-risk rows are pinned to the top and marked `risk-row`. Each row carries a checkbox with a stable `data-id` (`tc1..tcN`, top-to-bottom); a high-risk row's 自测点 references its risk anchor (对应 R{n}). The template's progress script persists checked state in localStorage under a key containing the task-id — keep the `{{TASK_ID}}` substitution inside the script's KEY constant.
-- Every number placed in the report must come verbatim from the metrics JSON. A `null` metric renders as "不可用" with the card kept in place (do not omit the card, do not substitute a guess). Non-empty `warnings` from the JSON must surface somewhere near the metric they qualify (e.g. as the phase-legend caption or a muted note) so the reader knows a number is a degraded estimate.
+## 风险表达
 
-## Write the Document
+基于本次真实改动、调用者和验证结果判断风险。标题直接描述开发者可能看到的问题，例如“刷新后已勾选的自测项可能丢失”。每项只回答：
 
-Copy `<skill-dir>/templates/report-template.html`, replace every `{{SLOT}}` placeholder and repeat the repeating blocks (task rows, focus-change blocks, file-list items, focus-table rows, risk blocks, self-test rows) as needed for this task's actual content, then overwrite `.superharness/tasks/{task-id}/to-coder.html` with the full file. Every run replaces the file wholesale; there is no incremental diff.
+- **什么时候发生**：具体入口、输入、配置、状态或操作顺序。
+- **会有什么影响**：哪个页面/模块、哪些使用者会看到什么错误结果。
+- **依据与现状**：关联改动文件、为何可能发生、已验证范围和还没验证的边界。已修复的问题标为已修复，不继续当作未解决风险。
+- **怎样验证**：明确操作及预期，链接自测表对应行。
 
-After writing, try to open it automatically and never fail the skill if opening doesn't work:
+区分已确认缺陷、待验证风险和证据不足。不把“改动大”“公共接口”“缺少覆盖”直接当成高风险；解释实际后果。不要只写“契约漂移、闭环、传播面”等抽象词。不要求概率打分或象限图。没有发现具体风险时，说明已检查范围及真实的验证缺口，不编造风险凑卡片。
 
-```bash
-open .superharness/tasks/{task-id}/to-coder.html 2>/dev/null \
-  || xdg-open .superharness/tasks/{task-id}/to-coder.html 2>/dev/null \
-  || start "" .superharness/tasks/{task-id}/to-coder.html 2>/dev/null \
-  || true
-```
+## 推荐自测
 
-## Completion Gate
+必须是三列表格：**页面/模块｜功能点｜自测内容**。CLI/技能项目使用命令或模块名作为第一列。
 
-Re-read the generated file and confirm:
+每行对应一个可观察功能；自测内容同时写操作、必要前提和预期结果。勾选框放在自测内容列，不另拆“操作/预期”列。风险关联项靠前并链接风险卡；覆盖所有实质改动，纯文案或生成清单等可合并验证。推荐自测初始不勾选；已执行的自动验证保存在独立验证记录中，不替开发者勾选。
 
-- Exactly five `<section>` blocks exist, in order: `#overview`, `#scope`, `#focus`, `#risks`, `#selftest`; the sticky topbar nav carries exactly these five anchors and its compact title matches the report title.
-- The sticky topbar is the page's only header: it carries task title, badge, task-id, profile, branch, `base_sha..head_sha`, generation time, and the five section anchors — no separate in-page header block.
-- Every number in `#overview` matches the metrics JSON field-for-field; any `null` renders as "不可用"; the phase bar segments sum to the active total and a `qa` segment appears only when `phase_minutes.qa > 0`.
-- Insertions render green, deletions render red, in both the overview card and every task/file row.
-- Every diagrammed change in `#scope` has a syntactically paired mermaid block (opening/closing node and arrow syntax match) and a `.file-list` covering its files; every task-table row accounts for its files even when not individually diagrammed.
-- `#risks` blocks each carry exactly 风险点/影响面/验证方式 plus 可能性/影响 badges; the quadrant matrix has one dot per risk card, every dot's href resolves to an existing card id, and dot coordinates match the rated axes.
-- `#selftest` is exhaustive and every high-risk row is pinned above the rest and tagged; every row has a checkbox with a unique sequential `data-id`; the progress script is present and its localStorage KEY contains this task-id.
-- No placeholder text (`{{...}}`) remains anywhere in the file.
+## 生成与验证
 
-Report the output path. When invoked from `superharness:finishing-a-development-branch`, return control to its option menu after generation.
+使用模板的蓝色、简洁视觉风格，保持“使用情况 → 改动意图 → 风险 → 推荐自测”顺序。删除没有证据的占位卡和无内容导航；统计口径用简短说明呈现。报告不展示“已记录返工与修复依据”“统计依据与已执行验证”及同类取证、验证过程区块；证据继续保存在指标 JSON 和独立验证记录中供核对。文件细节可折叠，主要意图仍能直接读到。
+
+输出 `.superharness/tasks/{task-id}/to-coder.html` 或 `.superharness/to-coder.html`；输出目录缺失时按需创建。支持资源按实际安装路径解析（Cursor 的平铺入口旁有同名资源目录），不要假定当前工作目录是技能目录。
+
+完成前重新读取产物，并在可用浏览器中验证：
+
+- 每项需求与实质改动均有意图说明和文件依据；所有数字与指标 JSON 一致。
+- 风险的条件、后果、依据及验证可理解，风险锚点与自测行相互可达。
+- 自测表恰有三个业务列；每行操作及预期完整，checkbox 有唯一 ID 和可访问名称。
+- 勾选与刷新可保持进度；存储不可用或旧状态损坏时仍可正常勾选。存储 KEY 包含任务/范围及本版清单身份，避免旧报告误勾选新用例。
+- 桌面与窄屏下无被截断的重要内容，导航只指向存在的章节；无未替换占位符。
+- 优先原生 HTML/CSS，离线可读；采用 Mermaid 时必须确认图已渲染，不能只留下图源码。
+
+打开最终 HTML，并给出可点击的产物链接、实际验证结果和剩余证据缺口。

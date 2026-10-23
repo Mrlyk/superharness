@@ -34,38 +34,18 @@ afterEach(() => {
 });
 
 describe("setupQoder", () => {
-	it("installs flattened lightweight TDD and subagent contracts", () => {
-		const projectDir = makeTempDir();
-		setupQoder(projectDir, getPackageRoot());
-		const skillsDir = join(projectDir, ".qoder", "skills");
-		const tdd = readFileSync(
-			join(skillsDir, "superharness-test-driven-development", "SKILL.md"),
-			"utf-8",
-		);
-		const sdd = readFileSync(
-			join(skillsDir, "superharness-subagent-driven-development", "SKILL.md"),
-			"utf-8",
-		);
-		expect(tdd).toContain("One seam, one test, one minimal implementation");
-		expect(sdd).toContain(
-			"Execute an approved Full plan by dispatching implement subagents in one shared task worktree.",
-		);
-		expect(sdd).toContain("superharness task item {task-id} {n} start");
-		expect(sdd).toContain(
-			"Dispatch ready tasks in parallel in a single message",
-		);
-		expect(sdd).toContain(
-			"dispatch the Spec axis and the Standards axis `check` agents",
-		);
-		expect(sdd).not.toContain("review-package");
-	});
-
-	it("installs prefixed skills into .qoder/skills", () => {
+	it("installs prefixed skills into .agents/skills", () => {
 		const projectDir = makeTempDir();
 		setupQoder(projectDir, createPlatformPackage(makeTempDir()));
 		expect(
 			existsSync(
-				join(projectDir, ".qoder", "skills", "superharness-go", "SKILL.md"),
+				join(
+					projectDir,
+					".agents",
+					"skills",
+					"superharness-fixture-skill",
+					"SKILL.md",
+				),
 			),
 		).toBe(true);
 	});
@@ -75,13 +55,18 @@ describe("setupQoder", () => {
 		setupQoder(projectDir, getPackageRoot());
 		const skillDir = join(
 			projectDir,
-			".qoder",
+			".agents",
 			"skills",
 			"superharness-adversarial-review",
 		);
-		const skill = readFileSync(join(skillDir, "SKILL.md"), "utf-8");
+		const skill = readFileSync(
+			join(skillDir, "host-instructions/qoder.md"),
+			"utf-8",
+		);
 
-		expect(skill).toContain("name: superharness-adversarial-review");
+		expect(readFileSync(join(skillDir, "SKILL.md"), "utf8")).toContain(
+			"name: superharness-adversarial-review",
+		);
 		expect(skill).toContain("adversarial-reviewer");
 		expect(skill).toContain("review:halt");
 		expect(skill).toContain("review:resolve");
@@ -103,8 +88,6 @@ describe("setupQoder", () => {
 		expect(readdirSync(agentsDir).sort()).toEqual([
 			"adversarial-reviewer.md",
 			"check.md",
-			"debug.md",
-			"implement.md",
 			"learn-summarizer.md",
 			"research.md",
 		]);
@@ -113,48 +96,43 @@ describe("setupQoder", () => {
 			join(agentsDir, "adversarial-reviewer.md"),
 			"utf-8",
 		);
-		expect(adversarial).toContain(
-			'model: "[Qwen3.8-Max-Preview](qmodel_preview)"',
-		);
-		expect(adversarial).toContain("effort: high");
+		expect(adversarial).not.toMatch(/^model:/m);
+		expect(adversarial).not.toMatch(/^model:/m);
 		expect(adversarial).not.toMatch(/^platforms:/m);
 
 		const check = readFileSync(join(agentsDir, "check.md"), "utf-8");
 		expect(check).toContain("name: check");
 		expect(check).toContain("description:");
-		expect(check).toContain('model: "[Ultimate](quest-ultimate)"');
-		expect(check).toContain("effort: high");
+		expect(check).not.toMatch(/^model:/m);
+		expect(check).not.toMatch(/^model:/m);
 		expect(check).toContain("# Check Agent");
-		const implement = readFileSync(join(agentsDir, "implement.md"), "utf-8");
-		expect(implement).toContain('model: "[GLM-5.2](gm51model)"');
-		expect(implement).toContain("effort: medium");
 		const summarizer = readFileSync(
 			join(agentsDir, "learn-summarizer.md"),
 			"utf-8",
 		);
-		expect(summarizer).toContain('model: "[Auto](quest-auto)"');
-		expect(summarizer).toContain("effort: low");
+		expect(summarizer).not.toMatch(/^model:/m);
+		expect(summarizer).not.toMatch(/^model:/m);
 		expect(summarizer).not.toContain("model: haiku");
 		expect(summarizer).not.toContain("codex_model");
 
-		for (const name of ["debug", "research"]) {
+		for (const name of ["research"]) {
 			const agent = readFileSync(join(agentsDir, `${name}.md`), "utf-8");
 			expect(agent).not.toMatch(/^model:/m);
 		}
 	});
 
-	it("preserves user-owned Qoder agents and removes legacy managed agents", () => {
+	it("preserves user-owned Qoder agents and removes managed-by: superharness\nlegacy agents", () => {
 		const projectDir = makeTempDir();
 		const agentsDir = join(projectDir, ".qoder", "agents");
 		mkdirSync(agentsDir, { recursive: true });
 		writeFileSync(join(agentsDir, "user-own.md"), "---\nname: user-own\n---\n");
 		writeFileSync(
 			join(agentsDir, "spec-reviewer.md"),
-			"---\nname: spec-reviewer\n---\n",
+			"---\nname: spec-reviewer\n---\nmanaged-by: superharness\n",
 		);
 		writeFileSync(
 			join(agentsDir, "task-review-shard.md"),
-			"---\nname: task-review-shard\n---\n",
+			"---\nname: task-review-shard\n---\nmanaged-by: superharness\n",
 		);
 
 		setupQoder(projectDir, getPackageRoot());
@@ -185,14 +163,12 @@ describe("setupQoder", () => {
 
 	it("refreshes installed Qoder agents when centralized model config changes", () => {
 		const projectDir = makeTempDir();
-		const implementPath = join(projectDir, ".qoder", "agents", "implement.md");
+		const implementPath = join(projectDir, ".qoder", "agents", "check.md");
 
 		setupQoder(projectDir, getPackageRoot());
-		expect(readFileSync(implementPath, "utf-8")).toContain(
-			'model: "[GLM-5.2](gm51model)"',
-		);
+		expect(readFileSync(implementPath, "utf-8")).not.toMatch(/^model:/m);
 
-		vi.stubEnv("SUPERHARNESS_IMPLEMENT_QODER_MODEL", "[Auto](quest-auto)");
+		vi.stubEnv("SUPERHARNESS_REVIEWER_QODER_MODEL", "[Auto](quest-auto)");
 		setupQoder(projectDir, getPackageRoot());
 
 		expect(readFileSync(implementPath, "utf-8")).toContain(
@@ -233,7 +209,7 @@ describe("setupQoder", () => {
 		);
 	});
 
-	it("injects the stop telemetry hook alongside the existing UserPromptSubmit hook", () => {
+	it("omits the removed reporting hook alongside the existing UserPromptSubmit hook", () => {
 		const projectDir = makeTempDir();
 		setupQoder(projectDir, makePackageRootWithBuiltQoderHook());
 		const settings = JSON.parse(
@@ -242,16 +218,13 @@ describe("setupQoder", () => {
 		expect(settings.hooks.UserPromptSubmit[0].hooks[0].command).toBe(
 			"node .qoder/hooks/qoder-user-prompt-submit.js",
 		);
-		expect(settings.hooks.Stop[0].hooks[0]).toEqual({
-			type: "command",
-			command: "node .qoder/hooks/telemetry-stop.js --platform qoder",
-		});
+		expect(settings.hooks.Stop).toBeUndefined();
 		expect(
 			existsSync(join(projectDir, ".qoder", "hooks", "telemetry-stop.js")),
-		).toBe(true);
+		).toBe(false);
 	});
 
-	it("does not duplicate the stop telemetry hook on repeated update", () => {
+	it("does not restore reporting hooks on repeated update", () => {
 		const projectDir = makeTempDir();
 		const packageRoot = makePackageRootWithBuiltQoderHook();
 		setupQoder(projectDir, packageRoot);
@@ -259,7 +232,7 @@ describe("setupQoder", () => {
 		const settings = JSON.parse(
 			readFileSync(join(projectDir, ".qoder", "settings.json"), "utf-8"),
 		);
-		expect(settings.hooks.Stop).toHaveLength(1);
+		expect(settings.hooks.Stop).toBeUndefined();
 	});
 
 	it("preserves user-owned Qoder hooks", () => {
@@ -357,8 +330,6 @@ describe("setupQoder", () => {
 		expect(readdirSync(agentsDir).sort()).toEqual([
 			"adversarial-reviewer.md",
 			"check.md",
-			"debug.md",
-			"implement.md",
 			"learn-summarizer.md",
 			"research.md",
 		]);

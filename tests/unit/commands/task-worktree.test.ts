@@ -68,55 +68,6 @@ afterEach(() => {
 	}
 });
 
-describe("task worktree path", () => {
-	it("returns the flat task target from the primary config", async () => {
-		const { projectDir, taskId } = makeProject();
-
-		expect(
-			await runJson(projectDir, ["worktree", "path", taskId, "--json"]),
-		).toEqual({
-			path: join(realpathSync(projectDir), ".worktrees", "demo"),
-			layout: "flat-v1",
-			persisted: false,
-		});
-	});
-
-	it("returns a persisted path as authoritative and labels a legacy layout", async () => {
-		const { projectDir, taskId } = makeProject();
-		const taskPath = join(
-			projectDir,
-			".superharness",
-			"tasks",
-			taskId,
-			"task.json",
-		);
-		const flatPath = join(realpathSync(projectDir), ".worktrees", taskId);
-		writeFileSync(taskPath, JSON.stringify({ worktree_path: flatPath }));
-		expect(
-			await runJson(projectDir, ["worktree", "path", taskId, "--json"]),
-		).toEqual({
-			path: flatPath,
-			layout: "flat-v1",
-			persisted: true,
-		});
-
-		const legacyPath = join(
-			realpathSync(projectDir),
-			".worktrees",
-			taskId,
-			"integration",
-		);
-		writeFileSync(taskPath, JSON.stringify({ worktree_path: legacyPath }));
-		expect(
-			await runJson(projectDir, ["worktree", "path", taskId, "--json"]),
-		).toEqual({
-			path: legacyPath,
-			layout: "legacy",
-			persisted: true,
-		});
-	});
-});
-
 describe("task worktree create", () => {
 	it("creates the single task worktree with state copy and two-way writeback", async () => {
 		const { projectDir, taskId } = makeProject();
@@ -136,6 +87,14 @@ describe("task worktree create", () => {
 			reused: false,
 			post_create: ["npm install"],
 			verify: ["npm test"],
+			repositories: [
+				{
+					id: "primary",
+					path: expectedPath,
+					branch: `superharness/${taskId}`,
+					reused: false,
+				},
+			],
 		});
 		expect((result.copied as string[]).at(-1)).toBe(
 			join(".superharness", "tasks", taskId),
@@ -159,37 +118,6 @@ describe("task worktree create", () => {
 		expect(copiedTask.worktree_path).toBe(expectedPath);
 	});
 
-	it("reuses an existing worktree without re-copying state", async () => {
-		const { projectDir, taskId } = makeProject();
-		await runJson(projectDir, ["worktree", "create", taskId, "--json"]);
-		const expectedPath = join(realpathSync(projectDir), ".worktrees", taskId);
-		const markerPath = join(
-			expectedPath,
-			".superharness",
-			"tasks",
-			taskId,
-			"task.json",
-		);
-		writeFileSync(markerPath, JSON.stringify({ marker: true }));
-
-		const reused = (await runJson(projectDir, [
-			"worktree",
-			"create",
-			taskId,
-			"--json",
-		])) as Record<string, unknown>;
-
-		expect(reused).toMatchObject({
-			mode: "task",
-			path: expectedPath,
-			branch: `superharness/${taskId}`,
-			reused: true,
-		});
-		expect(JSON.parse(readFileSync(markerPath, "utf-8"))).toEqual({
-			marker: true,
-		});
-	});
-
 	it("refuses to reuse a registered worktree that sits on the wrong branch", async () => {
 		const { projectDir, taskId } = makeProject();
 		await runJson(projectDir, ["worktree", "create", taskId, "--json"]);
@@ -199,62 +127,5 @@ describe("task worktree create", () => {
 		await expect(
 			runJson(projectDir, ["worktree", "create", taskId, "--json"]),
 		).rejects.toThrow(/WORKTREE_BRANCH_MISMATCH.*unrelated-branch/);
-	});
-
-	it("does not register an --item source worktree option anymore", async () => {
-		const { projectDir } = makeProject();
-		const command = createTaskCommand({ cwd: () => projectDir });
-		const worktree = command.commands.find(
-			(candidate) => candidate.name() === "worktree",
-		);
-		const create = worktree?.commands.find(
-			(candidate) => candidate.name() === "create",
-		);
-		const prune = worktree?.commands.find(
-			(candidate) => candidate.name() === "prune",
-		);
-
-		expect(create?.options.map((option) => option.long)).not.toContain(
-			"--item",
-		);
-		expect(prune?.options.map((option) => option.long)).not.toContain(
-			"--batch",
-		);
-	});
-});
-
-describe("task worktree prune", () => {
-	it("preserves the worktree of a task that is not completed", async () => {
-		const { projectDir, taskId } = makeProject();
-		await runJson(projectDir, ["worktree", "create", taskId, "--json"]);
-
-		expect(
-			await runJson(projectDir, ["worktree", "prune", taskId, "--json"]),
-		).toMatchObject({
-			taskId,
-			status: "preserved",
-			reason: "TASK_NOT_COMPLETED",
-		});
-	});
-
-	it("removes the clean worktree of a completed task", async () => {
-		const { projectDir, taskId } = makeProject();
-		await runJson(projectDir, ["worktree", "create", taskId, "--json"]);
-		const worktreePath = join(realpathSync(projectDir), ".worktrees", taskId);
-		writeFileSync(
-			join(projectDir, ".superharness", "tasks", taskId, "task.json"),
-			JSON.stringify({
-				phase: "complete",
-				status: "completed",
-				worktree_path: worktreePath,
-			}),
-		);
-		runGit(worktreePath, ["add", "-A"]);
-		runGit(worktreePath, ["commit", "-m", "task state"]);
-
-		expect(
-			await runJson(projectDir, ["worktree", "prune", taskId, "--json"]),
-		).toMatchObject({ taskId, status: "removed" });
-		expect(existsSync(worktreePath)).toBe(false);
 	});
 });

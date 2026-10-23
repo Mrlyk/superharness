@@ -1,6 +1,6 @@
-# Frontend Architecture
+# Project Frontend Architecture
 
-This template targets multi-entry TypeScript frontends. Treat the current repository
+This template targets the current project style frontends. Treat the current repository
 as the source of truth: inspect `package.json`, the lockfile, TypeScript aliases,
 build configuration, and neighboring pages before choosing a structure or API.
 Do not introduce the layout below when the repository already uses a different
@@ -8,7 +8,7 @@ working convention.
 
 ## Repository Shape
 
-Many frontend repositories use some or all of this shape:
+Many Project repositories use some or all of this shape:
 
 ```text
 app-mobile/              # H5/mobile entry, pages, containers, mobile adapters
@@ -34,7 +34,7 @@ page/route
   -> page store
     -> domain model
       -> API/request adapter
-        -> shared platform/request library
+        -> project request adapter
 ```
 
 - Pages compose routing, providers, loading, and error boundaries.
@@ -52,8 +52,8 @@ page/route
 - Share domain models, API types, validation, formatting, and pure utilities.
 - Keep navigation shells, overlays, interaction density, and platform bridges in
   the corresponding mobile or PC entry.
-- Prefer the project's established mobile and PC component libraries for
-  supported primitives.
+- Prefer Mobile design system for supported H5 primitives and Desktop design system for
+  supported PC primitives.
 - Put SaaS/local-deployment, host-app, and tenant differences behind a strategy
   or adapter. Do not fork whole pages for a request header or navigation detail.
 - Preserve the repository's SSR/client boundary. Browser globals must run only
@@ -61,12 +61,12 @@ page/route
 
 ## Request Boundary
 
-Use the repository's existing request gateway or HTTP client wrapper. That
-gateway may already handle authentication, tenant headers, response transforms,
+Use the repository's existing request gateway, normally built on
+the existing request/platform adapter request functions. That gateway may already handle protocol routing, authentication, tenant headers, response transforms,
 preloading, environment detection, logging, and error normalization.
 
-Do not call `fetch`, add another HTTP client, or invoke the low-level request
-library directly from view components when a project wrapper exists. Add or extend a typed
+Do not call `fetch`, add another HTTP client, or invoke the existing request/platform adapter directly
+from view components when a project wrapper exists. Add or extend a typed
 feature API module and keep environment mapping centralized.
 
 ## Architecture Checklist

@@ -1,6 +1,17 @@
 ---
 name: setup-superharness
-description: "Set up superharness in a project: scan the codebase to discover conventions and tech stack, write findings into .superharness/spec/, then distill them into AGENTS.md and CLAUDE.md. Use when the user asks to set up superharness, to scan or re-scan the codebase for conventions, or to generate or refresh AGENTS.md / CLAUDE.md."
+description: Discover a project's conventions and refresh its Superharness specs
+  plus managed agent guidance after explicit user confirmation.
+activation:
+  policy: suggest-only
+  reason_codes:
+    - spec-missing
+    - spec-refresh
+side_effects:
+  - filesystem-write
+task:
+  materialize: none
+requires: []
 ---
 
 # Setup Superharness
@@ -21,7 +32,7 @@ Only when the user invokes `/superharness:setup-superharness`. It is a standalon
 
 Before scanning, determine what kind of project this is so you know what to look for.
 
-1. Read `.superharness/config.yaml` and check the `project.type` field
+1. If `.superharness/config.yaml` exists, check the `project.type` field; a missing file or field means `auto`
 2. If `type` is explicitly set (not `auto`), use that type and load the matching reference file
 3. If `type` is `auto`, check which manifest files or project bundles exist in the project root (note: `.xcodeproj` and `.xcworkspace` are directory bundles, match by extension on directories):
 
@@ -38,13 +49,23 @@ Before scanning, determine what kind of project this is so you know what to look
 
 **Fallback for unknown ecosystems:** If no reference file matches, you still run discovery using your general programming knowledge. Identify the same categories (language, framework, testing, code organization, etc.) -- you just don't have a lookup table for framework detection signatures.
 
+### Step 0.5: Read Local Business-Domain Context
+
+Inspect existing local knowledge before deciding whether this project's business-domain membership needs an update:
+
+1. Run `superharness workspace list --json` and read each relevant map's path and provenance (`manual` or `managed`). Read existing `workspace.domains` and `workspace.member_of` values when the configuration exists. A missing or empty inventory is a valid local result; continue to Step 1.
+2. Read the `workspace-meta.repos` block in relevant local maps and compare its git URLs against this project's `git remote get-url origin`. Reuse facts already established in the conversation; an unavailable remote or incomplete map leaves membership unresolved without preventing convention discovery.
+3. Keep this inspection read-only. Do not prefetch all configured domains, delete existing domain directories, create synchronization metadata for manual maps, or write `workspace.member_of` during this step. Include any evidence-backed membership change and its config diff with the findings in Step 2 or Step 3; apply it only after the user accepts that change. Preserve existing configuration when the change is declined or membership remains unresolved.
+4. Read existing local repository maps and source evidence. Missing external access must not block project setup from using verified local information.
+5. Repository cloning uses the original Git URL and existing local Git authentication by default. Do not run an unconditional Superharness token check or require a new token for setup; investigate authentication only if an authorized repository operation actually fails.
+
 ### Step 1: Determine Spec State
 
-Read `.superharness/spec/` files. If the directory doesn't exist, tell the user to run `superharness init` first and stop.
+Read any existing `.superharness/spec/` files. A missing directory is an empty spec state: proceed to Full Discovery and create only the spec directories needed by the confirmed findings when writing them. This capability can discover and record conventions without prior project initialization.
 
 Check whether spec files are **skeletons** (only contain TODO comments, `<!-- TODO -->`, or empty checklists with no real content) or **populated** (have substantive content describing actual project conventions).
 
-- Skeleton -> go to Step 2 (Full Discovery)
+- Missing or skeleton -> go to Step 2 (Full Discovery)
 - Populated -> go to Step 3 (Incremental Check)
 
 ### Step 2: Full Discovery
@@ -72,6 +93,10 @@ The spec files are empty. Scan the project and build an initial picture of what 
 | `README.md` | Project description, setup instructions |
 | `.gitignore` | What's excluded (hints at tooling) |
 | A few representative source files | Code organization, import patterns, error handling |
+
+**Capture module convention evidence.** For each actively maintained module in scope, identify 1-3 **Golden Files** that jointly demonstrate its request wrapper, state/control flow, error handling and file anatomy. Record an **适用边界** (framework, directory or module) and at least one source-backed **反例** showing a nearby pattern that must not be copied into that module. A file is a Golden File only when its callers and recent use confirm it is representative; do not copy known defects. Keep Ice/Umi/Rax, React and Vue2/Vuex modules separate unless the code proves they share the same convention.
+
+Add accepted evidence to the closest existing `.superharness/spec/` guide or component reference. Use a compact `Golden Files / 适用边界 / 反例` subsection under the relevant convention; do not create `.ai-style-rules.md`, another rule system, a default hook, or a per-turn compliance declaration. These entries in the existing `.superharness/spec/` are the common source for later coding and the `implementation-review` code-quality axis.
 
 **Present findings to user in Chinese**:
 
@@ -107,6 +132,7 @@ The spec already has content. Do a quick comparison: what does the code do now v
    - New dependencies in the project's manifest file(s) not mentioned in spec
    - New config files or major directory changes
    - Changed patterns (e.g., migrated testing framework, added new tooling)
+   - New modules or changed Golden Files whose request, state or error-handling pattern differs from the recorded applicable boundary
 3. If new or changed patterns found, present them one by one in Chinese:
    > "发现项目新增了 [X] 模式，当前 spec 中未记录。是否更新?"
 4. User confirms -> update the specific spec file and commit

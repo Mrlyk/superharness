@@ -1,0 +1,12 @@
+{
+  "name": "superharness-tech-spec-html-scripts",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "parse5": "7.3.0"
+  }
+}

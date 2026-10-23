@@ -2,20 +2,24 @@ import { execFileSync } from "node:child_process";
 import {
 	appendFileSync,
 	existsSync,
+	mkdirSync,
 	readFileSync,
 	realpathSync,
 	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
-import type { PlannedTaskItem } from "./task-dag.js";
+import { dirname, join, resolve } from "node:path";
 
 export interface TaskTraceEvent {
 	ts: string;
-	phase: string;
+	phase?: string;
 	event: string;
-	detail: string;
+	detail?: string;
+	session_id?: string;
+	task_id?: string | null;
+	capability?: string;
+	reason_code?: string;
 	task?: number;
 	round?: number;
 	ref?: string;
@@ -38,14 +42,38 @@ export interface TaskTraceEvent {
 }
 
 export interface TaskState {
+	schema_version?: number;
+	task_id?: string;
+	title?: string;
 	profile?: "full" | "lite";
 	phase?: string;
 	status?: string;
 	updated_at?: string;
 	completed_at?: string;
 	sprint?: { current?: number; total?: number };
-	tasks?: Array<PlannedTaskItem | Record<string, unknown>>;
+	tasks?: Array<Record<string, unknown>>;
+	repositories?: Record<string, Record<string, unknown>>;
+	artifacts?: Record<string, unknown>;
+	worktree_path?: string | null;
 	[key: string]: unknown;
+}
+
+export interface TaskRecord {
+	path: string;
+	schemaVersion: 2 | 3;
+	mode: "task-backed" | "legacy-readonly";
+	state: TaskState;
+}
+
+export interface MaterializeTaskInput {
+	projectDir: string;
+	taskId: string;
+	title: string;
+}
+
+export interface MaterializeTaskResult {
+	taskPath: string;
+	created: boolean;
 }
 
 export function readTaskState(taskPath: string): TaskState {
@@ -59,15 +87,66 @@ export function readTaskState(taskPath: string): TaskState {
 	}
 }
 
-export function writeTaskState(taskPath: string, task: TaskState): void {
-	const tempPath = `${taskPath}.${process.pid}.${Date.now()}.tmp`;
+function writeJsonAtomic(path: string, value: unknown): void {
+	mkdirSync(dirname(path), { recursive: true });
+	const tempPath = `${path}.${process.pid}.${Date.now()}.tmp`;
 	try {
-		writeFileSync(tempPath, `${JSON.stringify(task, null, 2)}\n`);
-		renameSync(tempPath, taskPath);
+		writeFileSync(tempPath, `${JSON.stringify(value, null, 2)}\n`);
+		renameSync(tempPath, path);
 	} catch (error) {
 		rmSync(tempPath, { force: true });
 		throw error;
 	}
+}
+
+export function writeTaskState(taskPath: string, task: TaskState): void {
+	writeJsonAtomic(taskPath, task);
+}
+
+export function readTaskRecord(projectDir: string, taskId: string): TaskRecord {
+	const path = taskPathFor(projectDir, taskId);
+	const state = readTaskState(path);
+	const schemaVersion = state.schema_version === 3 ? 3 : 2;
+	return {
+		path,
+		schemaVersion,
+		mode: schemaVersion === 3 ? "task-backed" : "legacy-readonly",
+		state,
+	};
+}
+
+export function materializeTask(
+	input: MaterializeTaskInput,
+): MaterializeTaskResult {
+	const taskPath = taskPathFor(input.projectDir, input.taskId);
+	if (existsSync(taskPath)) {
+		const record = readTaskRecord(input.projectDir, input.taskId);
+		if (record.mode === "legacy-readonly") {
+			throw new Error(`LEGACY_TASK_READ_ONLY: ${input.taskId}`);
+		}
+		return { taskPath, created: false };
+	}
+
+	const now = new Date().toISOString();
+	const state: TaskState = {
+		schema_version: 3,
+		task_id: input.taskId,
+		title: input.title,
+		created_at: now,
+		updated_at: now,
+		artifacts: {
+			plan: null,
+			reviews: [],
+		},
+		repositories: {
+			primary: {
+				path: ".",
+				primary: true,
+			},
+		},
+	};
+	writeTaskState(taskPath, state);
+	return { taskPath, created: true };
 }
 
 export function appendTaskTrace(
@@ -94,45 +173,6 @@ export function resolveGitCommonDirectory(repoDir: string): string {
 
 export function sameGitRepository(left: string, right: string): boolean {
 	return resolveGitCommonDirectory(left) === resolveGitCommonDirectory(right);
-}
-
-export function reviewChangedPaths(
-	projectDir: string,
-	tasks: PlannedTaskItem[],
-): Record<number, string[]> {
-	return Object.fromEntries(
-		tasks.map((task) => {
-			if (typeof task.commit !== "string" || task.commit.length === 0) {
-				throw new Error(`MISSING_REVIEW_COMMIT_FACTS: task ${task.id}`);
-			}
-			if (Array.isArray(task.changed_paths)) {
-				return [task.id, [...task.changed_paths].sort()];
-			}
-			try {
-				const output = String(
-					execFileSync(
-						"git",
-						[
-							"diff-tree",
-							"--no-commit-id",
-							"--name-only",
-							"-r",
-							"--root",
-							task.commit,
-						],
-						{
-							cwd: projectDir,
-							encoding: "utf-8",
-							stdio: ["ignore", "pipe", "ignore"],
-						},
-					),
-				);
-				return [task.id, output.split("\n").filter(Boolean).sort()];
-			} catch {
-				throw new Error(`UNABLE_TO_COMPUTE_REVIEW_DIFF: task ${task.id}`);
-			}
-		}),
-	);
 }
 
 export function taskPathFor(projectDir: string, taskId: string): string {

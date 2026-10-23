@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{DOCUMENT_TITLE}}</title>
+  <style>
+    :root { --ink:#262626; --muted:#595959; --line:#e3e3e3; --soft:#f6f6f6; --paper:#fff; --blue:#245eb1; --decision:#244f84; --amber:#8a5b26; --font:"PingFang SC","Microsoft YaHei",sans-serif; --mono:"SFMono-Regular",Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; background:var(--paper); color:var(--ink); }
+    body { font:15px/1.8 var(--font); }
+    button,input,select,textarea { color:inherit; font:inherit; }
+    button,select { border:1px solid var(--line); background:#fff; padding:6px 11px; border-radius:4px; }
+    button,summary { cursor:pointer; }
+    button:hover { border-color:var(--blue); }
+    button:disabled { opacity:.55; cursor:default; }
+    a { color:var(--blue); text-underline-offset:3px; }
+    :focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+    [hidden] { display:none !important; }
+    p { margin:0; } p+p { margin-top:13px; }
+    code,pre { font:15px/1.7 var(--mono); overflow-wrap:anywhere; }
+    pre { margin:0; padding:16px; overflow:auto; white-space:pre-wrap; background:var(--soft); }
+    .page { display:grid; grid-template-columns:198px minmax(0,1fr); max-width:1580px; margin:auto; }
+    .rail { position:sticky; top:0; height:100vh; padding:28px 16px 20px; display:flex; flex-direction:column; border-right:1px solid var(--line); }
+    .rail-title { margin:0 0 22px; font-size:18px; font-weight:650; }
+    .toc { min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; }
+    .toc ul { list-style:none; padding:0; margin:0; }
+    .toc>ul>li { margin-bottom:9px; }
+    .toc a { display:block; padding:6px; border-left:2px solid transparent; font-size:15px; line-height:1.65; text-decoration:none; color:var(--muted); }
+    .toc ul ul a { padding-left:12px; }
+    .toc .is-active { color:var(--blue); border-left-color:var(--blue); font-weight:650; }
+    .toc .has-active>a { color:var(--ink); font-weight:650; }
+    .rail-footer { padding-top:16px; }
+    .rail-footer button { width:100%; }
+    .mobile-nav { display:none; }
+    main { width:100%; max-width:1230px; margin:auto; min-width:0; padding:43px 48px 40px; }
+    .hero { border-top:1px solid var(--line); padding:22px 0 0; }
+    h1 { margin:0 0 22px; font-size:39px; line-height:1.3; letter-spacing:-.035em; }
+    .meta-strip { display:flex; flex-wrap:wrap; gap:8px 22px; color:var(--muted); font-size:15px; }
+    .meta-strip b { margin-left:8px; color:var(--ink); font-weight:550; }
+    .source-note,.fine,.doc-footer { color:var(--muted); font-size:15px; }
+    .source-note,.fine { margin-top:12px; }
+    .lesson-entry { display:inline-block; margin-top:14px; }
+    section { padding-top:48px; scroll-margin-top:25px; }
+    h2 { margin:0 0 22px; font-size:26px; line-height:1.45; }
+    h3 { margin:0 0 18px; font-size:18px; line-height:1.6; }
+    h4 { margin:0 0 16px; font-size:18px; line-height:1.5; }
+    h5 { margin:0 0 9px; font-size:18px; line-height:1.5; }
+    .unit { display:grid; grid-template-columns:148px minmax(0,1fr); gap:22px; margin-top:28px; scroll-margin-top:25px; }
+    .unit:first-of-type { margin-top:0; }
+    .unit-body { min-width:0; }
+    .unit-wide { display:block; }
+    .prose { max-width:860px; }
+    .table-wrap { overflow-x:auto; width:100%; }
+    table { width:100%; min-width:630px; border-collapse:collapse; font-size:15px; }
+    th,td { text-align:left; vertical-align:top; padding:14px 13px; border-bottom:1px solid var(--line); }
+    th { background:var(--soft); color:var(--muted); font-size:15px; font-weight:600; }
+    td strong { font-weight:650; }
+    .module-table td:last-child { white-space:nowrap; }
+    .decision { border-left:3px solid var(--blue); padding:12px 0 12px 22px; }
+    .decision-label { color:var(--muted); }
+    .decision>strong { display:block; color:var(--decision); font-size:22px; margin:6px 0 9px; }
+    .diagram { border:1px solid var(--line); background:#fff; }
+    .figure-caption { padding:10px 15px; background:var(--soft); display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 18px; font-size:15px; }
+    .figure-caption span { color:var(--muted); }
+    .diagram-scroll { padding:12px; overflow:auto; }
+    .diagram-scroll svg { display:block; width:100%; height:auto; max-width:none !important; }
+    .architecture-notes { margin-top:16px; color:var(--muted); }
+    .detail-section { margin-top:30px; scroll-margin-top:25px; }
+    .detail-section:first-child { margin-top:0; }
+    .detail-heading { display:flex; gap:12px; align-items:baseline; }
+    .detail-heading>b { color:var(--muted); }
+    .spec-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+    .spec-grid strong { display:block; margin-bottom:7px; }
+    .fold,.interface-contract { margin-top:15px; border:1px solid var(--line); }
+    .fold>summary,.interface-summary { padding:12px 15px; font-size:15px; }
+    .interface-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px 18px; }
+    .interface-summary span { color:var(--muted); }
+    .fold-body,.interface-body { padding:16px; min-width:0; }
+    .json-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; }
+    .json-pair figure,.error-response { margin:0; min-width:0; }
+    .json-pair figcaption,.error-response>strong { display:block; font-size:15px; margin-bottom:9px; }
+    .error-response { margin-top:17px; }
+    .database-design { margin-top:24px; }
+    .database-design h5 { font-size:18px; margin:18px 0 12px; }
+    .field-table { min-width:1000px; }
+    .pending { display:flex; align-items:start; gap:18px; border-left:2px solid #a87c44; padding:8px 18px; margin-top:18px; }
+    .pending>b,.warning-label { color:var(--amber); }
+    .pending>b { white-space:nowrap; }
+    .schedule-scroll { overflow-x:auto; }
+    .schedule-board { min-width:680px; }
+    .milestones,.phases { display:flex; list-style:none; padding:0; margin:15px 0; gap:5px; }
+    .milestones li { flex:1; text-align:center; padding:9px; }
+    .milestones b,.milestones span { display:block; }
+    .milestones span { color:var(--muted); margin-top:5px; }
+    .phases li { flex:var(--weight,1); padding:10px 8px; background:var(--soft); text-align:center; clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%,8px 50%); }
+    .release-notes { margin-top:18px; }
+    .doc-footer { display:flex; justify-content:space-between; gap:18px; margin-top:55px; }
+    /* 同屏讲解的状态与动作由当前需求编写，以下仅提供通用呈现。 */
+    .lesson { padding:20px; border:1px solid var(--line); background:#fff; font-size:15px; line-height:1.65; }
+    .lesson-head { display:flex; justify-content:space-between; align-items:start; gap:18px; }
+    .lesson-head h4 { font-size:22px; margin:4px 0 0; }
+    .lesson-head small { color:var(--muted); font-size:15px; }
+    .lesson-answer { margin:10px 0 16px; color:var(--decision); font-weight:600; }
+    .lesson-controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:10px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:16px; }
+    .lesson-grid { display:grid; grid-template-columns:minmax(270px,1.04fr) minmax(255px,.94fr) minmax(270px,1fr); gap:18px; align-items:start; }
+    .lesson-pane { min-width:0; }
+    .pane-label { font-weight:600; margin-bottom:10px; }
+    .lesson-input { min-height:350px; border:1px solid var(--line); border-radius:6px; overflow:auto; }
+    .lesson-flow { min-height:340px; overflow:auto; display:flex; justify-content:center; align-items:flex-start; }
+    .lesson-flow svg { width:var(--diagram-width,100%); height:auto; max-width:none; }
+    .lesson-flow [data-step-key] { cursor:pointer; }
+    .lesson-flow .node.is-current rect { fill:#f0f5fc !important; stroke:var(--blue) !important; stroke-width:2px; }
+    .lesson-flow .is-current text { fill:var(--decision) !important; }
+    .lesson-flow .flowchart-link.is-current { stroke:var(--blue) !important; stroke-width:2px; }
+    .lesson-flow [data-step-key]:focus-visible rect { stroke:var(--blue) !important; stroke-width:3px; stroke-dasharray:4 2; }
+    .lesson-result p { color:var(--muted); }
+    .result-rows { margin:15px 0; }
+    .result-rows>div { display:grid; grid-template-columns:90px minmax(0,1fr); gap:9px; padding:10px 0; border-bottom:1px solid var(--line); }
+    .result-rows dt { color:var(--muted); }
+    .result-rows dd { margin:0; overflow-wrap:anywhere; }
+    .result-rows dd strong,.result-rows dd span { display:block; }
+    .result-rows .is-changed strong { color:var(--blue); }
+    .lesson-evidence { margin-top:13px; }
+    .lesson-evidence summary { color:var(--blue); }
+    .lesson-evidence>div { margin-top:9px; padding:12px; background:var(--soft); }
+    .lesson-footer { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; padding-top:14px; margin-top:18px; border-top:1px solid var(--line); }
+    .lesson-steps { display:flex; flex-wrap:wrap; gap:8px; }
+    .lesson-hint { margin-top:10px; color:var(--muted); }
+    .review-output textarea { width:100%; min-height:140px; padding:12px; font-size:15px; }
+    .focus-dialog { position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:16px 24px; border:0; background:#fff; color:var(--ink); overflow:auto; }
+    .focus-dialog::backdrop { background:#fff; }
+    .focus-dialog .lesson { border:0; padding:0; max-width:1500px; margin:auto; }
+    .focus-dialog .lesson-grid { grid-template-columns:minmax(290px,1fr) minmax(270px,.9fr) minmax(290px,1.05fr); gap:24px; }
+    @media (max-width:1200px) { main { padding-left:28px; padding-right:28px; } .unit { grid-template-columns:128px minmax(0,1fr); gap:18px; } .lesson-grid { grid-template-columns:1fr 1fr; } .lesson-result { grid-column:1/-1; } .focus-dialog .lesson-result { grid-column:auto; } }
+    @media (max-width:900px) {
+      .page { display:block; } .rail { display:none; }
+      .mobile-nav { display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:8px 16px; }
+      main { padding:25px 19px 40px; } h1 { font-size:30px; } h2 { font-size:23px; }
+      .unit { display:block; } .unit,.detail-section,section { scroll-margin-top:65px; }
+      .json-pair,.spec-grid,.lesson-grid,.focus-dialog .lesson-grid { grid-template-columns:1fr; }
+      .lesson-result { grid-column:auto; } .lesson { padding:15px; } .lesson-head { flex-wrap:wrap; }
+      .lesson-flow { min-height:0; } .pending { display:block; } .pending>b { display:block; margin-bottom:8px; }
+      .doc-footer { flex-wrap:wrap; } .focus-dialog { padding:16px; }
+    }
+    @media print {
+      @page { size:A4; margin:14mm; }
+      .page { display:block; } .rail,.mobile-nav,[data-focus-lesson],.lesson-controls,.lesson-footer,.lesson-hint,.review-output,.lesson-entry,.focus-dialog { display:none !important; }
+      main { max-width:none; padding:0; } .unit { display:block; }
+      h2,h3,h4,summary { break-after:avoid; } tr,.diagram { break-inside:avoid; }
+      table { min-width:0; } .table-wrap,.diagram-scroll { overflow:visible; }
+      .diagram svg { min-width:0 !important; width:100%; }
+      .lesson { border:0; padding:0; } .lesson-grid { display:block; }
+      .lesson-flow { min-height:0; break-inside:avoid; } .lesson-input { min-height:0; }
+      pre { white-space:pre-wrap; } .schedule-board { min-width:0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-nav"><label for="mobile-toc">方案目录</label><select id="mobile-toc"><option value="background">背景</option><option value="goals">目标</option><option value="solution">技术方案</option><option value="risks">技术风险分析</option><option value="scope">影响范围</option><option value="plan">产研计划</option></select></div>
+  <div class="page">
+    <aside class="rail"><div class="rail-title">{{DOCUMENT_TITLE}}</div><nav class="toc" aria-label="方案目录"><ul>
+      <li><a href="#background">01 背景</a></li>
+      <li><a href="#goals">02 目标</a><ul><li><a href="#business-goals">2.1 业务目标</a></li><li><a href="#technical-goals">2.2 技术目标</a></li></ul></li>
+      <li><a href="#solution">03 技术方案</a><ul>{{TECH_SELECTION_TOC_ITEM}}<li><a href="#architecture">{{ARCHITECTURE_NUMBER}} {{ARCHITECTURE_TITLE}}</a></li><li><a href="#main-flow">{{FLOW_NUMBER}} 关键流程图</a></li><li><a href="#module-split">{{MODULE_NUMBER}} 模块拆分</a></li><li><a href="#detail-design">{{DETAIL_NUMBER}} 详细设计</a></li></ul></li>
+      <li><a href="#risks">04 技术风险分析</a></li><li><a href="#scope">05 影响范围</a></li>
+      <li><a href="#plan">06 产研计划</a><ul><li><a href="#plan-owners">6.1 人员分工</a></li><li><a href="#plan-schedule">6.2 排期</a></li></ul></li>
+    </ul></nav><div class="rail-footer"><button type="button" data-print>打印 / 保存 PDF</button></div></aside>
+    <main>
+      <header class="hero" id="document-top"><h1>{{DOCUMENT_TITLE}}</h1><div class="meta-strip"><span>状态<b>{{STATUS}}</b></span><span>版本<b>{{VERSION}}</b></span><span>更新<b>{{UPDATED_AT}}</b></span></div>{{SOURCE_NOTE}}{{LESSON_ENTRY}}</header>
+      <section id="background"><h2>一、背景</h2><div class="prose">{{BACKGROUND_PARAGRAPHS}}</div></section>
+      <section id="goals"><h2>二、目标</h2>
+        <div class="unit" id="business-goals"><h3>2.1 业务目标</h3><div class="unit-body table-wrap"><table><thead><tr><th>编号</th><th>页面路径 / 发生位置</th><th>目标</th><th>验收点</th></tr></thead><tbody>{{BUSINESS_GOAL_ROWS}}</tbody></table></div></div>
+        <div class="unit" id="technical-goals"><h3>2.2 技术目标</h3><div class="unit-body table-wrap"><table><thead><tr><th>编号</th><th>系统 / 模块</th><th>目标</th><th>验收点</th></tr></thead><tbody>{{TECH_GOAL_ROWS}}</tbody></table></div></div>
+      </section>
+      <section id="solution"><h2>三、技术方案</h2>{{TECH_SELECTION_BLOCK}}
+        <div class="unit unit-wide" id="architecture"><h3>{{ARCHITECTURE_NUMBER}} {{ARCHITECTURE_TITLE}}</h3><div class="diagram"><div class="figure-caption">{{ARCHITECTURE_CAPTION}}</div><div class="diagram-scroll" data-readable-diagram>{{INLINE_ARCHITECTURE_SVG}}</div></div><div class="architecture-notes">{{ARCHITECTURE_NOTES}}</div></div>
+        <div class="unit unit-wide" id="main-flow"><h3>{{FLOW_NUMBER}} 关键流程图</h3>{{MAIN_FLOW_CONTENT}}</div>
+        <div class="unit" id="module-split"><h3>{{MODULE_NUMBER}} 模块拆分</h3><div class="unit-body"><div class="table-wrap"><table class="module-table"><thead><tr><th>编号</th><th>需求模块</th><th>功能点</th><th>工作量 / 人日</th></tr></thead><tbody>{{MODULE_ROWS}}</tbody></table></div><p class="fine">{{WORKLOAD_ASSUMPTION}}</p></div></div>
+        <div class="unit unit-wide" id="detail-design"><h3>{{DETAIL_NUMBER}} 详细设计</h3><div class="detail-list">{{DETAIL_SECTIONS}}</div></div>
+      </section>
+      <section id="risks"><h2>四、技术风险分析</h2><div class="table-wrap"><table><thead><tr><th>风险</th><th>触发条件</th><th>影响</th><th>控制措施</th></tr></thead><tbody>{{RISK_ROWS}}</tbody></table></div>{{PENDING_DECISIONS}}</section>
+      <section id="scope"><h2>五、影响范围</h2><div class="table-wrap"><table><thead><tr><th>模块（页面）</th><th>功能点</th><th>描述</th></tr></thead><tbody>{{IMPACT_ROWS}}</tbody></table></div></section>
+      <section id="plan"><h2>六、产研计划</h2>
+        <div class="unit" id="plan-owners"><h3>6.1 人员分工</h3><div class="unit-body table-wrap"><table><thead><tr><th>职责</th><th>负责人</th><th>负责的功能点</th></tr></thead><tbody>{{OWNER_ROWS}}</tbody></table></div></div>
+        <div class="unit" id="plan-schedule"><h3>6.2 排期</h3><div class="unit-body"><p class="fine">{{SCHEDULE_BASIS}}</p><div class="schedule-scroll"><div class="schedule-board"><ol class="milestones"><li><b>方案KO</b><span>{{KO_DATE}}</span></li><li><b>开发完成</b><span>{{DEV_DATE}}</span></li><li><b>联调完成</b><span>{{INTEGRATION_DATE}}</span></li><li><b>测试验收</b><span>{{ACCEPTANCE_DATE}}</span></li><li><b>上线交付</b><span>{{RELEASE_DATE}}</span></li></ol><ol class="phases"><li>方案与技术评审</li><li>开发阶段</li><li>联调阶段</li><li>测试与验收</li><li>上线</li></ol></div></div><div class="release-notes">{{RELEASE_NOTES}}</div></div></div>
+      </section>
+      <footer class="doc-footer"><span>{{DOCUMENT_TITLE}}</span><a href="#document-top">回到开头</a></footer>
+    </main>
+  </div>
+
+  <!-- 生成时只复制需要的内容，填入 MAIN_FLOW_CONTENT；最终删除模板节点。 -->
+  <template id="lesson-template">
+    <article class="lesson" id="{{LESSON_ID}}" data-lesson>
+      <header class="lesson-head"><div><small>当前讲解问题</small><h4 id="{{LESSON_ID}}-question">{{LESSON_QUESTION}}</h4></div><button type="button" data-focus-lesson>专注讲解</button></header>
+      <p class="lesson-answer" data-lesson-answer>{{CURRENT_CONCLUSION}}</p>
+      <div class="lesson-controls">{{SCENARIO_CONTROLS}}</div>
+      <div class="lesson-grid">
+        <div class="lesson-pane" data-lesson-input><div class="pane-label">{{INPUT_PANEL_TITLE}}</div><div class="lesson-input">{{INTERACTIVE_INPUT_HTML}}</div></div>
+        <div class="lesson-pane" data-lesson-diagram><div class="pane-label">因果步骤</div><div class="lesson-flow" data-readable-diagram>{{INLINE_STEP_SVG}}</div></div>
+        <div class="lesson-pane lesson-result" data-lesson-result aria-live="polite"><div class="pane-label">本步结果</div><h5>{{ACTION_TITLE}}</h5><p>{{ACTION_EXPLANATION}}</p><dl class="result-rows">{{RESULT_ROWS}}</dl><details class="lesson-evidence"><summary>本步规则与处理位置</summary><div>{{CURRENT_EVIDENCE}}</div></details></div>
+      </div>
+      <footer class="lesson-footer"><div class="lesson-steps" data-lesson-step-controls>{{STEP_CONTROLS}}</div><button type="button" data-copy-review>复制讲解结论</button></footer>
+      <div class="review-output" data-review-output hidden><p data-review-status role="status"></p><textarea data-review-text readonly aria-label="可复制的讲解结论"></textarea></div>
+      <p class="lesson-hint">{{OPERATION_HINT}}</p>
+    </article>
+    {{FULL_FLOW_REFERENCE}}
+  </template>
+  <template id="detail-template"><article class="detail-section" id="detail-{{MODULE_ID}}"><div class="detail-heading"><b>{{MODULE_NUMBER}}</b><h4>{{MODULE_NAME}}</h4></div>{{MODULE_DESIGN}}<p class="source-note">{{MODULE_SOURCE}}</p></article></template>
+  <template id="interface-contract-template"><details class="interface-contract" id="api-{{INTERFACE_ID}}" data-print-open><summary class="interface-summary"><strong>{{METHOD_OR_OPERATION}}</strong><span>{{SOURCE_PATH}}</span></summary><div class="interface-body"><div class="json-pair"><figure><figcaption>入参 JSON</figcaption><pre><code data-json-example="request">{{REQUEST_JSON}}</code></pre></figure><figure><figcaption>出参 JSON</figcaption><pre><code data-json-example="response">{{RESPONSE_JSON}}</code></pre></figure></div>{{ERROR_RESPONSE_BLOCK}}</div></details></template>
+  <template id="interface-error-template"><figure class="error-response"><strong>错误响应 JSON</strong><pre><code data-json-example="error">{{ERROR_JSON}}</code></pre></figure></template>
+  <template id="database-design-template"><div class="database-design" id="db-{{DATABASE_ID}}"><h5>ER 关系图</h5><div class="diagram"><div class="diagram-scroll" data-readable-diagram>{{INLINE_ER_SVG}}</div></div><details class="interface-contract" data-print-open><summary class="interface-summary"><strong>字段说明</strong><span>{{FIELD_COUNT}} 个字段</span></summary><div class="interface-body table-wrap"><table class="field-table"><thead><tr><th>表名</th><th>字段名</th><th>类型</th><th>可空</th><th>默认值</th><th>键 / 索引</th><th>字段作用</th><th>约束</th></tr></thead><tbody>{{FIELD_ROWS}}</tbody></table></div></details><details class="interface-contract" data-print-open><summary class="interface-summary"><strong>目标态建表 SQL</strong><span>{{DIALECT_AND_SOURCE}}</span></summary><div class="interface-body"><pre><code class="language-sql">{{CREATE_TABLE_SQL}}</code></pre></div></details>{{MIGRATION_AND_DML_BLOCK}}</div></template>
+  <script>
+    const focusRecords = new WeakMap();
+    let activeLesson = null;
+    let movingLesson = null; let printingLesson = null;
+    function moveLessonView(lesson, operation) {
+      movingLesson = lesson;
+      try { operation(); } finally { requestAnimationFrame(() => { if (movingLesson === lesson) movingLesson = null; }); }
+    }
+    ['focus','blur','focusin','focusout'].forEach((type) => document.addEventListener(type, (event) => {
+      if (movingLesson?.contains(event.target) || printingLesson?.contains(event.target)) event.stopImmediatePropagation();
+    }, true));
+    document.addEventListener('pointerdown', (event) => {
+      const control = event.target.closest('[data-focus-lesson],[data-copy-review],[data-print],.lesson-evidence>summary');
+      const input = document.activeElement;
+      if (control && input?.closest('[data-lesson-input]')) event.preventDefault();
+    }, true);
+    function toggleLessonFocus(lesson) {
+      if (!lesson) return;
+      const saved = focusRecords.get(lesson);
+      if (saved?.dialog.open) {
+        const returnFocus = lesson.contains(document.activeElement) ? document.activeElement : saved.focus;
+        moveLessonView(lesson, () => {
+          saved.dialog.close(); saved.anchor.replaceWith(lesson);
+          document.body.style.overflow = saved.overflow;
+          lesson.querySelector('[data-focus-lesson]').textContent = '专注讲解';
+          window.scrollTo({ top:saved.scrollY, left:saved.scrollX, behavior:'instant' });
+          returnFocus?.focus({ preventScroll:true }); activeLesson = null;
+        });
+        return;
+      }
+      if (activeLesson) toggleLessonFocus(activeLesson);
+      const anchor = document.createElement('div'); anchor.style.height = lesson.getBoundingClientRect().height + 'px';
+      const dialog = saved?.dialog || document.createElement('dialog'); dialog.className = 'focus-dialog';
+      dialog.setAttribute('aria-label', lesson.querySelector('h4')?.textContent || '专注讲解');
+      if (!saved) { document.body.append(dialog); dialog.addEventListener('cancel', (event) => { event.preventDefault(); toggleLessonFocus(lesson); }); }
+      const priorFocus = document.activeElement;
+      focusRecords.set(lesson, { anchor, dialog, overflow:document.body.style.overflow, scrollX:window.scrollX, scrollY:window.scrollY, focus:priorFocus });
+      moveLessonView(lesson, () => {
+        lesson.before(anchor); dialog.append(lesson); document.body.style.overflow = 'hidden'; activeLesson = lesson;
+        lesson.querySelector('[data-focus-lesson]').textContent = '返回文档'; dialog.showModal();
+        const target = lesson.contains(priorFocus) ? priorFocus : lesson.querySelector('[data-focus-lesson]');
+        target.focus({ preventScroll:true }); ensureReadableDiagrams();
+      });
+    }
+    async function copyReview(lesson, summary) {
+      const output = lesson.querySelector('[data-review-output]');
+      const text = lesson.querySelector('[data-review-text]'); const status = lesson.querySelector('[data-review-status]');
+      if (!output || !text || !status) return;
+      output.hidden = false; text.value = summary;
+      try { await navigator.clipboard.writeText(summary); status.textContent = '讲解结论已复制，可用于评审反馈。'; }
+      catch { status.textContent = '讲解结论已生成，可在下方复制。'; }
+    }
+    function ensureReadableDiagrams() {
+      document.querySelectorAll('[data-readable-diagram] svg').forEach((svg) => {
+        const width = svg.getBoundingClientRect().width; if (!width) return;
+        const labels = [...svg.querySelectorAll('text,foreignObject *')].filter((text) => text.textContent.trim() && (text.tagName.toLowerCase() === 'text' || [...text.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())));
+        const sizes = labels.map((text) => {
+          const matrix = text.getScreenCTM?.() || text.closest('foreignObject')?.getScreenCTM(); return matrix ? parseFloat(getComputedStyle(text).fontSize) * Math.hypot(matrix.a, matrix.b) : Infinity;
+        });
+        const smallest = Math.min(...sizes); if (smallest > 0 && smallest < 15) svg.style.minWidth = Math.ceil(width * 15 / smallest) + 'px';
+      });
+    }
+    const navLinks = [...document.querySelectorAll('.toc a[href^="#"]')]; let navPending = false;
+    function syncNavigation() {
+      if (activeLesson) { navPending = false; return; }
+      let current = navLinks[0];
+      navLinks.forEach((link) => { const target = document.getElementById(link.hash.slice(1)); if (target && target.getBoundingClientRect().top < 180) current = link; });
+      navLinks.forEach((link) => { link.classList.toggle('is-active', link === current); if (link === current) link.setAttribute('aria-current','location'); else link.removeAttribute('aria-current'); });
+      document.querySelectorAll('.toc>ul>li').forEach((item) => item.classList.toggle('has-active', Boolean(item.querySelector('.is-active'))));
+      const chapter = current && document.getElementById(current.hash.slice(1))?.closest('section');
+      if (chapter) document.getElementById('mobile-toc').value = chapter.id; navPending = false;
+    }
+    function jumpToSection(id) {
+      const target = document.getElementById(id); if (!target) return;
+      if (activeLesson && !activeLesson.contains(target)) toggleLessonFocus(activeLesson);
+      window.scrollTo({ top:Math.max(0,target.getBoundingClientRect().top + window.scrollY - (innerWidth <= 900 ? 65 : 25)), behavior:'instant' }); syncNavigation();
+    }
+    document.addEventListener('click', (event) => {
+      const focus = event.target.closest('[data-focus-lesson]'); if (focus) { toggleLessonFocus(focus.closest('[data-lesson]')); return; }
+      const link = event.target.closest('a[href^="#"]'); if (link && document.getElementById(link.hash.slice(1))) { event.preventDefault(); jumpToSection(link.hash.slice(1)); }
+      if (event.target.closest('[data-print]')) window.print();
+    });
+    document.getElementById('mobile-toc').addEventListener('change', (event) => jumpToSection(event.target.value));
+    window.addEventListener('scroll', () => { if (!navPending) { navPending = true; requestAnimationFrame(syncNavigation); } }, { passive:true });
+    window.addEventListener('resize', () => { syncNavigation(); ensureReadableDiagrams(); });
+    window.addEventListener('message', (event) => { if (event.source === parent && event.data?.type === 'tech-spec-jump') jumpToSection(event.data.id); });
+    let printDetails = []; let printLesson = null;
+    window.addEventListener('beforeprint', () => { printLesson = activeLesson; printingLesson = activeLesson || document.activeElement?.closest('[data-lesson]'); if (printLesson) toggleLessonFocus(printLesson); printDetails = [...document.querySelectorAll('details[data-print-open]')].map((item) => [item,item.open]); printDetails.forEach(([item]) => { item.open = true; }); });
+    window.addEventListener('afterprint', () => { printDetails.forEach(([item,open]) => { item.open = open; }); if (printLesson) toggleLessonFocus(printLesson); requestAnimationFrame(() => { printingLesson = null; }); });
+    // 在此加入当前需求的状态、动作、步骤重现与 DOM 渲染；删除未使用的通用函数。
+    // 复制结论按钮调用 copyReview(lesson, 当前场景摘要)，业务交互与步骤导航共用动作函数。
+    syncNavigation(); ensureReadableDiagrams();
+  </script>
+</body>
+</html>
